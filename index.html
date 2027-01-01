@@ -28,7 +28,7 @@
 <meta name="twitter:description" content="무료 동창회 응원 게임 · 우리 모임 랭킹 · 추억 타이틀 4종 · 친구 한마디 · 현금 환전 불가">
 <meta name="twitter:image" content="https://86inho-arch.github.io/star-stock/og-image.png">
 <script>try{if(localStorage.getItem('starStock.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=4.1">
 </head>
 <body>
 
@@ -80,18 +80,18 @@
   </section>
 
   <section class="controls">
-    <div class="search-box" id="searchBox" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="searchInput" type="search" placeholder="이름·활동명·분야로 검색" aria-label="친구 검색" autocomplete="off" enterkeyhint="search">
-      <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
-    </div>
-
     <nav class="tabs" id="tabs" role="tablist" aria-label="화면 구분">
       <button class="tab tab-group active" role="tab" aria-selected="true" data-tab="group" type="button">동창회</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="all" type="button">전체 랭킹</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="mycheers" type="button">내 응원</button>
       <button class="tab tab-shop" role="tab" aria-selected="false" data-tab="shop" type="button">상점</button>
     </nav>
+
+    <div class="search-box" id="searchBox" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="searchInput" type="search" placeholder="이름·활동명·분야로 검색" aria-label="친구 검색" autocomplete="off" enterkeyhint="search">
+      <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+    </div>
 
     <div class="chips" id="filterChips" role="group" aria-label="전체 랭킹 필터" hidden>
       <button class="chip-btn active" type="button" data-filter="all" aria-pressed="true">전체</button>
@@ -624,7 +624,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="qr.js" defer></script>
-<script src="app.js" defer></script>
+<script src="qr.js?v=4.1" defer></script>
+<script src="app.js?v=4.1" defer></script>
 </body>
 </html>
