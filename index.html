@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STAR Stock — 무료 가상 응원 포인트 거래소</title>
+<meta name="description" content="STAR Stock은 실제 금융상품·주식이 아닌 무료 가상 응원 포인트 게임입니다. 100,000 P로 가상의 스타를 응원하고 랭킹을 확인하세요. 현금 환전 불가.">
+<meta name="theme-color" content="#0B0E14">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="STAR Stock">
+<meta property="og:title" content="STAR Stock — 가상 응원 포인트 거래소">
+<meta property="og:description" content="실제 주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="legal-banner" role="note">실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임</div>
+
+<header class="app-header">
+  <div class="container header-inner">
+    <a class="brand" href="./" aria-label="STAR Stock 홈">
+      <img class="brand-logo" src="icon.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <span class="brand-name">STAR <em>Stock</em></span>
+        <span class="brand-sub">가상 스타 응원 거래소</span>
+      </span>
+    </a>
+
+    <div class="wallet" id="walletCard" aria-live="polite">
+      <div class="wallet-left">
+        <span class="wallet-label">내 지갑</span>
+        <span class="wallet-total"><b id="totalAssets">100,000</b><i>P</i></span>
+      </div>
+      <span class="ret-badge flat" id="returnBadge">0.00%</span>
+      <div class="wallet-cash">현금 <b id="cashVal">100,000</b> P</div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="btnNotice" type="button" aria-label="서비스 안내 및 약관">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor"/></svg>
+        <span>안내</span>
+      </button>
+      <button class="btn btn-gold" id="btnIpo" type="button">나도 상장하기</button>
+    </div>
+  </div>
+</header>
+
+<main class="container" id="main">
+
+  <section class="ticker-card" id="tickerCard" aria-label="실시간 시세">
+    <div class="ticker-head">
+      <span class="live-tag" id="liveTag"><i class="live-dot"></i><span id="liveText">실시간 시세</span></span>
+      <span class="market-breadth" id="marketBreadth">상승 0 · 하락 0</span>
+      <button class="pause-btn" id="btnPause" type="button" aria-pressed="false">일시정지</button>
+    </div>
+    <div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
+  </section>
+
+  <section class="controls">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="searchInput" type="search" placeholder="이름·분야로 검색" aria-label="종목 검색" autocomplete="off" enterkeyhint="search">
+      <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+    </div>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="종목 목록 구분">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="all" type="button">전체 랭킹</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="rising" type="button">급상승</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="portfolio" type="button">내 포트폴리오</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="new" type="button">신규 상장</button>
+    </nav>
+  </section>
+
+  <div id="portfolioSummary" class="portfolio-summary" hidden></div>
+
+  <div class="list-head">
+    <span id="listTitle">전체 랭킹</span>
+    <span id="listMeta" class="list-meta">최근 갱신 --:--:--</span>
+  </div>
+
+  <ul class="stock-list" id="stockList" aria-live="off"></ul>
+  <div class="empty" id="emptyState" hidden></div>
+</main>
+
+<footer class="app-footer">
+  <div class="container">
+    <div class="footer-card">
+      <div class="footer-title">STAR Stock은 무료 가상 응원 포인트 게임입니다</div>
+      <p>실제 금융상품·주식·증권이 아니며, 어떤 형태로도 현금 환전이 불가능합니다. 초기 프로필은 모두 가상의 인물이며 실존 인물과 무관합니다. 모든 데이터는 이 기기(브라우저)에만 저장됩니다.</p>
+      <p class="footer-plan">운영 방향: 향후 광고·스폰서·프로필 부스트로 운영 예정 (현금 환전 불가)</p>
+      <div class="footer-actions">
+        <button class="btn btn-ghost" id="btnNotice2" type="button">서비스 안내·약관</button>
+        <button class="btn btn-danger-ghost" id="btnReset" type="button">초기화 (데모 리셋)</button>
+      </div>
+      <div class="footer-copy">© 2027 STAR Stock · v1.0 · SS emblem</div>
+    </div>
+  </div>
+</footer>
+
+<div class="fixed-notice" role="note"><b>가상 게임</b> · 실제 금융상품·주식 아님 · 현금 환전 불가</div>
+
+<!-- ───────── 종목 상세 ───────── -->
+<div class="modal" id="detailModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet detail-sheet" role="dialog" aria-modal="true" aria-labelledby="dName" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="detail-scroll">
+      <div class="d-head">
+        <span class="avatar lg" id="dAvatar">?</span>
+        <div class="d-title">
+          <div class="d-name-row"><h2 id="dName">—</h2><span class="tag" id="dCat">—</span></div>
+          <p class="d-bio" id="dBio"></p>
+          <div class="d-meta" id="dMeta"></div>
+        </div>
+      </div>
+
+      <div class="d-price-row">
+        <div>
+          <div class="d-price" id="dPrice">0<i>P</i></div>
+          <div class="d-chg flat" id="dChg">—</div>
+        </div>
+        <div class="d-hold" id="dHold"></div>
+      </div>
+
+      <div class="d-chart-tabs" id="periodTabs" role="tablist" aria-label="차트 기간">
+        <button class="ptab active" data-period="d1" role="tab" aria-selected="true" type="button">1일</button>
+        <button class="ptab" data-period="w1" role="tab" aria-selected="false" type="button">1주</button>
+        <button class="ptab" data-period="m1" role="tab" aria-selected="false" type="button">1달</button>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-stage" id="chartStage">
+          <svg id="dChart" viewBox="0 0 340 160" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="chart-cross" id="chartCross"></div>
+          <div class="chart-dot" id="chartDot"></div>
+          <div class="chart-tip" id="chartTip"></div>
+        </div>
+        <div class="chart-axis"><span id="axL"></span><span id="axM"></span><span id="axR">지금</span></div>
+      </div>
+
+      <div class="trade-box">
+        <div class="side-tabs" id="sideTabs">
+          <button class="side-tab active" data-side="buy" type="button">응원 매수</button>
+          <button class="side-tab" data-side="sell" type="button">회수(매도)</button>
+        </div>
+        <div class="qty-row">
+          <div class="qty-stepper">
+            <button type="button" data-step="-1" aria-label="수량 줄이기">−</button>
+            <input id="qtyInput" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="수량" autocomplete="off">
+            <button type="button" data-step="1" aria-label="수량 늘리기">+</button>
+          </div>
+          <div class="quick" id="quickBtns">
+            <button type="button" data-q="1">+1</button>
+            <button type="button" data-q="5">+5</button>
+            <button type="button" data-q="10">+10</button>
+            <button type="button" data-q="max">최대</button>
+          </div>
+        </div>
+        <div class="trade-lines">
+          <div class="tl"><span id="estAmountLabel">주문 금액</span><b id="estAmountVal">0 P</b></div>
+          <div class="tl"><span id="estAvailLabel">보유 현금</span><b id="estAvailVal">0 P</b></div>
+          <div class="tl"><span id="estAfterLabel">체결 후 보유</span><b id="estAfterVal">0주</b></div>
+        </div>
+        <div class="impact-text" id="impactText"></div>
+        <div class="trade-msg" id="tradeMsg" role="alert"></div>
+        <button class="btn trade-btn buy" id="tradeBtn" type="button">응원 매수</button>
+      </div>
+
+      <div class="d-actions">
+        <button class="d-act" id="btnShare" type="button">링크 공유</button>
+        <button class="d-act" id="btnReport" type="button">신고</button>
+        <button class="d-act danger" id="btnDelist" type="button" hidden>상장폐지(삭제)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 나도 상장하기 ───────── -->
+<div class="modal" id="ipoModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ipoTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">본인 등록 · 무료</div>
+      <h2 id="ipoTitle">나도 상장하기</h2>
+      <p class="sheet-desc">나를 한 줄로 소개하고 가상 응원 포인트 시장에 상장해 보세요. <b>본인만</b> 등록할 수 있고, 언제든 상장폐지(삭제)할 수 있어요.</p>
+
+      <div class="field">
+        <label for="ipoName"><span>닉네임 / 활동명</span><span class="req">필수</span></label>
+        <input id="ipoName" type="text" maxlength="12" placeholder="예: 도윤뮤직" autocomplete="off" enterkeyhint="next">
+        <div class="hint"><span id="ipoNameCount">0</span>/12</div>
+      </div>
+
+      <div class="field">
+        <label for="ipoCat"><span>분야</span><span class="opt">하나 선택</span></label>
+        <select id="ipoCat">
+          <option value="가수">가수</option>
+          <option value="배우">배우</option>
+          <option value="유튜버">유튜버</option>
+          <option value="크리에이터">크리에이터</option>
+          <option value="인플루언서">인플루언서</option>
+          <option value="스트리머">스트리머</option>
+          <option value="댄서">댄서</option>
+          <option value="예능인">예능인</option>
+          <option value="일상">일상 · 브이로그</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="ipoBio"><span>한줄 소개</span><span class="opt">최대 60자</span></label>
+        <textarea id="ipoBio" maxlength="60" rows="2" placeholder="예: 매일 밤 감성 라이브를 켜는 신인 싱어"></textarea>
+        <div class="hint"><span id="ipoBioCount">0</span>/60</div>
+      </div>
+
+      <div class="ipo-offer"><span>신규 상장 공모가</span><b>10,000 P</b></div>
+
+      <label class="check-row" for="ipoConsent">
+        <input type="checkbox" id="ipoConsent">
+        <span>본인 직접 등록이며 타인 사칭이 아닙니다. 언제든 상장폐지(삭제)할 수 있습니다.</span>
+      </label>
+      <p class="form-note">실존 연예인·타인의 이름이나 사진은 등록할 수 없으며, 위반 시 예고 없이 상장폐지됩니다. 프로필 사진은 이름 첫 글자로 만든 이니셜 아바타가 자동 적용됩니다.</p>
+
+      <div class="form-error" id="ipoError" role="alert" hidden></div>
+      <button class="btn btn-gold btn-block" id="ipoSubmit" type="button">상장하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 신고 ───────── -->
+<div class="modal" id="reportModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reportTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">프로필 신고</div>
+      <h2 id="reportTitle">신고하기</h2>
+      <p class="sheet-desc"><b id="reportName">—</b> 프로필을 신고하는 이유를 선택해 주세요.</p>
+
+      <div class="radio-list" id="reportReasons" role="radiogroup" aria-label="신고 사유">
+        <label class="radio-opt"><input type="radio" name="reportReason" value="사칭·타인 행세"><span>사칭 · 타인 행세</span></label>
+        <label class="radio-opt"><input type="radio" name="reportReason" value="비방·악플성 내용"><span>비방 · 악플성 내용</span></label>
+        <label class="radio-opt"><input type="radio" name="reportReason" value="허위·과장 정보"><span>허위 · 과장 정보</span></label>
+        <label class="radio-opt"><input type="radio" name="reportReason" value="부적절한 프로필"><span>부적절한 프로필</span></label>
+        <label class="radio-opt"><input type="radio" name="reportReason" value="기타"><span>기타</span></label>
+      </div>
+      <div class="field">
+        <textarea id="reportDetail" maxlength="120" rows="2" placeholder="추가 설명 (선택)"></textarea>
+      </div>
+      <p class="form-note">신고 내용은 현재 이 기기에만 기록되며, 운영 정책에 따라 검토 후 상장폐지 등의 조치가 이뤄집니다.</p>
+      <div class="form-error" id="reportError" role="alert" hidden></div>
+      <button class="btn btn-danger btn-block" id="reportSubmit" type="button">신고 접수</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 서비스 안내 / 약관 ───────── -->
+<div class="modal" id="noticeModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="noticeTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">SERVICE GUIDE</div>
+      <h2 id="noticeTitle">서비스 안내 · 약관</h2>
+      <div class="notice-body">
+        <section>
+          <h3>1. 무료 가상 포인트 게임</h3>
+          <p>STAR Stock은 실제 금융상품·주식·증권이 아닙니다. 모든 가격과 등락은 게임용 가상 수치이며, 응원 포인트(P)는 무료로 지급되는 게임 포인트로 현금·상품 등으로 환전할 수 없습니다. 투자 권유나 금융 자문이 아닙니다.</p>
+        </section>
+        <section>
+          <h3>2. 가상 인물 · 본인 등록 원칙</h3>
+          <p>초기 랭킹의 16명은 모두 가상의 인물이며 실존 인물과 무관합니다. 프로필은 <b>본인만</b> 등록할 수 있으며, 타인 사칭이나 실존 연예인의 이름·사진 도용은 금지합니다. 등록 시 "본인 직접 등록이며 타인 사칭이 아닙니다"에 동의해야 합니다.</p>
+        </section>
+        <section>
+          <h3>3. 신고 · 상장폐지</h3>
+          <p>모든 프로필은 <b>신고</b>할 수 있고, 본인이 등록한 프로필은 언제든 <b>상장폐지(삭제)</b>할 수 있습니다. 비방·악플 목적의 등록이나 허위 정보는 예고 없이 상장폐지될 수 있습니다.</p>
+        </section>
+        <section>
+          <h3>4. 운영 · 수익화 구조</h3>
+          <p>현재는 무료 데모(v1)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다.</p>
+        </section>
+        <section>
+          <h3>5. 데이터 보관</h3>
+          <p>지갑·보유 종목·거래·직접 등록한 프로필·신고 기록은 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+        </section>
+      </div>
+      <button class="btn btn-ghost btn-block" data-close type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 확인 대화상자 ───────── -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <div class="sheet-body">
+      <h2 id="confirmTitle">확인</h2>
+      <p class="sheet-desc" id="confirmDesc"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" id="confirmCancel" type="button">취소</button>
+        <button class="btn btn-danger" id="confirmOk" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>
