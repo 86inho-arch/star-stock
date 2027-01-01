@@ -1,52 +1,71 @@
 /* ══════════════════════════════════════════════
-   STAR Stock — v3 (동창회 에디션 · 토스 × 피클 리디자인)
-   실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임
+   STAR Stock — v4 (동창회 랭킹 전용 에디션 · 토스 × 피클 라이트/다크)
+   무료 동창회 응원 게임 · 현금 환전 불가 · 본인 직접 등록
    초기 프로필 16명은 모두 가상의 인물입니다. 실존 인물과 무관합니다.
-   v2: 포인트 상점(프레임·뱃지·부스트) · 실명/활동명 등록·마스킹 · 상장 카드 PNG
-   v2.5: 상장 카드 QR · 일일 출석/미션 보상 · 공정 거래 장치(자기 종목 10주 상한 · 3초 쿨다운) · 광고 슬롯 · 응원 선물 안내
-   v3: 토스×피클 라이트/다크 테마 · 동창회 모임 보드(졸업연도→출생연도·빠른년생 자동 계산) ·
-       친구 한마디(일촌평 댓글) · 단톡방 공유 카드(PNG+QR) · ?g= 딥링크
+
+   v4 구성
+   · 첫 화면 '동창회' — 모임 선택 · 주간 MVP · 추억 타이틀 4종 1위 · 모임 랭킹
+   · '전체 랭킹' — 전국 모임 통합 인기 친구 순위 · 검색 · 필터(전체/신규 합류/내 프로필)
+   · '내 응원' — 내가 응원한 친구 · 내가 남긴 타이틀 투표 내역
+   · '상점' — 프로필 프레임 · 뱃지 · 24h 상단 노출 티켓
+   · 추억 타이틀 4종 투표(😂 웃음왕 · 🤝 의리왕 · 🍜 매점 죽돌이 · 🚀 반전 근황)
+   · 응원 스티커(10P/100P) · 응원 취소 · 셀프 응원 10회 상한 · 3초 쿨다운
+   · 친구 한마디(일촌평) · 단톡방/프로필 공유 카드 PNG(1080×1350) + QR
+   · 출석 체크 + 오늘의 미션 3종 · AD 스폰서 슬롯
+   · starStock.v2(v3) 데이터 자동 마이그레이션
    ══════════════════════════════════════════════ */
 (function () {
   'use strict';
 
   /* ─────────── 상수 ─────────── */
-  var STORAGE_KEY = 'starStock.v2';      // v2→v3 자동 마이그레이션을 위해 저장 키 유지
+  var STORAGE_KEY = 'starStock.v2';      // v3 → v4 자동 마이그레이션을 위해 저장 키 유지
   var LEGACY_KEY = 'starStock.v1';
   var THEME_KEY = 'starStock.theme';
   var SITE_BASE = 'https://86inho-arch.github.io/star-stock/';
-  var INITIAL_CASH = 100000;
-  var NEW_LISTING_PRICE = 10000;
-  var TICK_MS = 4500;
-  var D1_LEN = 48, W1_LEN = 84, M1_LEN = 60;
-  var BOOST_MS = 24 * 3600 * 1000;
+  var INITIAL_POINTS = 100000;
+  var NEW_PROFILE_SCORE = 1000;
   var ATTEND_REWARD = 3000;
-  var TRADE_COOLDOWN_MS = 3000;
-  var OWN_STOCK_BUY_CAP = 10;
+  var CHEER_COOLDOWN_MS = 3000;
+  var OWN_CHEER_CAP = 10;                // 내 프로필 셀프 응원 스티커 최대 10회
+  var BOOST_MS = 24 * 3600 * 1000;
+  var CHEER_STICKERS = [10, 100];
+
   var MISSIONS = [
-    { id: 'firstBuy', title: '오늘 첫 응원 매수', desc: '오늘 처음으로 종목을 응원 매수하면 완료', reward: 1000 },
-    { id: 'cardShare', title: '상장 카드 공유', desc: '종목 상장 카드를 공유하면 완료', reward: 1500 },
-    { id: 'view3', title: '관심 종목 3개 확인', desc: '서로 다른 종목의 상세를 3개 이상 확인하면 완료', reward: 500 }
+    { id: 'firstCheer', title: '오늘 첫 응원', desc: '오늘 처음으로 친구에게 응원 스티커를 보내면 완료', reward: 1000 },
+    { id: 'titleVote', title: '추억 타이틀 투표', desc: '오늘 추억 타이틀 4종 중 하나에 1표 주면 완료', reward: 500 },
+    { id: 'cardShare', title: '단톡방 카드 공유', desc: '모임 또는 프로필 공유 카드를 공유하면 완료', reward: 1500 }
   ];
 
-  /* 16명 전원 가상 인물 — 실존 인물과 겹치지 않는 창작 이름 (v2 전면 교체) */
+  /* 추억 타이틀 4종 */
+  var TITLES = [
+    { key: 'funny', emoji: '😂', name: '웃음왕', desc: '제일 웃겼던 애' },
+    { key: 'loyal', emoji: '🤝', name: '의리왕', desc: '부르면 바로 오던 애' },
+    { key: 'snack', emoji: '🍜', name: '매점 죽돌이', desc: '매점 단골' },
+    { key: 'glow', emoji: '🚀', name: '반전 근황', desc: '지금 제일 잘나갈 것 같은 애' }
+  ];
+  var TITLE_MAP = {};
+  TITLES.forEach(function (t) { TITLE_MAP[t.key] = t; });
+  /* 초기 타이틀 1위 시드 (가상 인물) — 모임 3곳에 고루 퍼지도록 배치 */
+  var TITLE_SEED_LEADER = { funny: 's03', loyal: 's02', snack: 's09', glow: 's13' };
+
+  /* 16명 전원 가상 인물 — 실존 인물과 겹치지 않는 창작 이름 */
   var SEED_PEOPLE = [
-    { name: '한도율', category: '가수', price: 52300, bio: '감성 발라드 한 곡으로 밤하늘을 채우는 가상 보컬', daysAgo: 96 },
-    { name: '서하빈', category: '배우', price: 38700, bio: '장르를 가리지 않는 섬세한 연기를 보여주는 가상 배우', daysAgo: 74 },
-    { name: '백시언', category: '유튜버', price: 27400, bio: '웃음과 리뷰를 한 번에 담아내는 가상 크리에이터', daysAgo: 120 },
-    { name: '연서하', category: '인플루언서', price: 19800, bio: '데일리 스타일을 나누는 가상 패션 아이콘', daysAgo: 58 },
-    { name: '윤가온', category: '크리에이터', price: 14200, bio: '직접 만든 자작곡을 올리는 가상 싱어송라이터', daysAgo: 41 },
-    { name: '차도겸', category: '배우', price: 11500, bio: '눈빛만으로 대사를 전하는 가상 신예 배우', daysAgo: 33 },
-    { name: '설라임', category: '스트리머', price: 9800, bio: '새벽까지 게임을 함께하는 가상 스트리머', daysAgo: 88 },
-    { name: '구태린', category: '가수', price: 8600, bio: '청량한 음색의 가상 아이돌 보컬', daysAgo: 66 },
-    { name: '노지안', category: '댄서', price: 7400, bio: '무대를 채우는 가상 안무가', daysAgo: 52 },
-    { name: '유하랑', category: '유튜버', price: 6300, bio: '요리와 수다를 함께 담는 가상 브이로거', daysAgo: 47 },
-    { name: '임단우', category: '예능인', price: 5200, bio: '한 마디로 웃음을 만드는 가상 예능 크리에이터', daysAgo: 29 },
-    { name: '표서율', category: '인플루언서', price: 4600, bio: '여행지를 소개하는 가상 트래블러', daysAgo: 22 },
-    { name: '황시온', category: '크리에이터', price: 3900, bio: '손그림 일상을 그리는 가상 일러스트레이터', hoursAgo: 4, isNew: true },
-    { name: '진하엘', category: '가수', price: 3200, bio: '거친 음색으로 무대를 울리는 가상 락 보컬', hoursAgo: 10, isNew: true },
-    { name: '반유담', category: '일상', price: 2700, bio: '평범한 하루를 예쁘게 기록하는 가상 브이로거', hoursAgo: 19, isNew: true },
-    { name: '강루아', category: '인플루언서', price: 2100, bio: '운동 루틴을 공유하는 가상 피트니스 크리에이터', daysAgo: 38 }
+    { name: '한도율', category: '가수', score: 52300, bio: '감성 발라드 한 곡으로 밤하늘을 채우는 가상 보컬', daysAgo: 96 },
+    { name: '서하빈', category: '배우', score: 38700, bio: '장르를 가리지 않는 섬세한 연기를 보여주는 가상 배우', daysAgo: 74 },
+    { name: '백시언', category: '유튜버', score: 27400, bio: '웃음과 리뷰를 한 번에 담아내는 가상 크리에이터', daysAgo: 120 },
+    { name: '연서하', category: '인플루언서', score: 19800, bio: '데일리 스타일을 나누는 가상 패션 아이콘', daysAgo: 58 },
+    { name: '윤가온', category: '크리에이터', score: 14200, bio: '직접 만든 자작곡을 올리는 가상 싱어송라이터', daysAgo: 41 },
+    { name: '차도겸', category: '배우', score: 11500, bio: '눈빛만으로 대사를 전하는 가상 신예 배우', daysAgo: 33 },
+    { name: '설라임', category: '스트리머', score: 9800, bio: '새벽까지 게임을 함께하는 가상 스트리머', daysAgo: 88 },
+    { name: '구태린', category: '가수', score: 8600, bio: '청량한 음색의 가상 아이돌 보컬', daysAgo: 66 },
+    { name: '노지안', category: '댄서', score: 7400, bio: '무대를 채우는 가상 안무가', daysAgo: 52 },
+    { name: '유하랑', category: '유튜버', score: 6300, bio: '요리와 수다를 함께 담는 가상 브이로거', daysAgo: 47 },
+    { name: '임단우', category: '예능인', score: 5200, bio: '한 마디로 웃음을 만드는 가상 예능 크리에이터', daysAgo: 29 },
+    { name: '표서율', category: '인플루언서', score: 4600, bio: '여행지를 소개하는 가상 트래블러', daysAgo: 22 },
+    { name: '황시온', category: '크리에이터', score: 3900, bio: '손그림 일상을 그리는 가상 일러스트레이터', hoursAgo: 4, isNew: true },
+    { name: '진하엘', category: '가수', score: 3200, bio: '거친 음색으로 무대를 울리는 가상 락 보컬', hoursAgo: 10, isNew: true },
+    { name: '반유담', category: '일상', score: 2700, bio: '평범한 하루를 예쁘게 기록하는 가상 브이로거', hoursAgo: 19, isNew: true },
+    { name: '강루아', category: '인플루언서', score: 2100, bio: '운동 루틴을 공유하는 가상 피트니스 크리에이터', daysAgo: 38 }
   ];
 
   /* v1 시드 이름 → v2 이름 (마이그레이션용) */
@@ -58,15 +77,15 @@
     { id: 'frame_diamond', type: 'frame', key: 'diamond', name: '다이아몬드 홀로', price: 50000, desc: '홀로그램 프리즘처럼 빛나는 프레임.' },
     { id: 'badge_founder', type: 'badge', key: 'founder', name: '창립 멤버', price: 5000, desc: '초기 창립 멤버 전용 뱃지.' },
     { id: 'badge_cheerking', type: 'badge', key: 'cheerking', name: '응원왕', price: 12000, desc: '가장 뜨겁게 응원하는 팬의 뱃지.' },
-    { id: 'badge_starmaker', type: 'badge', key: 'starmaker', name: '스타 메이커', price: 30000, desc: '스타를 발굴한 메이커의 뱃지.' },
-    { id: 'boost_top', type: 'boost', key: 'boost', name: '상단 부스트 티켓', price: 20000, desc: '내 등록 종목을 24시간 랭킹 상단 추천 배너에 노출하고 부스트 뱃지를 표시해요. (시세 조작 아님)' }
+    { id: 'badge_starmaker', type: 'badge', key: 'starmaker', name: '동창회 스타', price: 30000, desc: '동창회를 빛낸 스타의 뱃지.' },
+    { id: 'boost_top', type: 'boost', key: 'boost', name: '24h 상단 노출 티켓', price: 20000, desc: '내 프로필을 24시간 랭킹 상단 추천 배너에 노출하고 노출 뱃지를 표시해요. (응원 점수 조작 아님)' }
   ];
   var ITEM_MAP = {};
   SHOP_ITEMS.forEach(function (it) { ITEM_MAP[it.id] = it; });
 
-  var TAB_TITLES = { all: '전체 랭킹', rising: '급상승', group: '동창회', portfolio: '내 포트폴리오', shop: '포인트 상점' };
+  var TAB_TITLES = { group: '동창회', all: '전체 랭킹', mycheers: '내 응원', shop: '포인트 상점' };
 
-  /* ─────────── v3: 동창회 · 학교 종류 · 출생연도 자동 계산 ───────────
+  /* ─────────── 동창회 · 학교 종류 · 출생연도 자동 계산 ───────────
      한국 학제 기준: 고등학교 졸업연도 − 19 = 출생연도 (예: 2005년 졸업 → 86년생 · 빠른 87년생)
      중학교 − 16, 초등학교 − 13, 대학교(4년제) − 24, 기타 − 19 */
   var SCHOOL_TYPES = [
@@ -96,13 +115,12 @@
   /* 친구 한마디(일촌평) 금칙어 — 간단 욕설/비방 필터 */
   var BAD_WORDS = ['시발', '씨발', '시팔', '씨팔', '개새끼', '새끼', '병신', '지랄', '닥쳐', '꺼져', '죽어', '미친놈', '미친년', '바보', '멍청', '등신', '한심', '엿먹', '패드립', '니엄마', '니애미', '좆', '씹', '창녀', '걸레', 'fuck', 'shit', 'bitch'];
   var CMT_MAX = 60;
-  var CMT_AUTHOR_MAX = 10; 
+  var CMT_AUTHOR_MAX = 10;
 
   /* ─────────── 런타임 상태 ─────────── */
   var state = null;
-  var detail = null;          // { id, period, side, qty }
-  var chartGeom = null;
-  var tickTimer = null;
+  var detail = null;          // { id }
+  var cooldownTimer = null;
   var clockTimer = null;
   var toastTimer = null;
   var lastUpdate = Date.now();
@@ -111,10 +129,10 @@
   var editId = null;
   var modalStack = [];
   var lastFocus = null;
-  var activeTab = 'all';
-  var newFilter = 'all';       // 전체 랭킹 내 필터 칩: all | new | mine
+  var activeTab = 'group';
+  var rankFilter = 'all';     // 전체 랭킹 필터 칩: all | new | mine
   var searchQuery = '';
-  var tickerSig = '';
+  var activeGroupId = null;
   var el = {};
   var cardDataUrl = '';
   var cardBlob = null;
@@ -124,8 +142,6 @@
   var groupMode = 'create';
   var newGroupType = '고';
   var logoPromise = null;
-  var logoImg = null;
-  var cooldownTimer = null;
 
   /* ─────────── 유틸 ─────────── */
   function $(id) { return document.getElementById(id); }
@@ -151,12 +167,6 @@
   }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
   function fmtP(n) { return fmt(n) + ' P'; }
-  function fmtPct(v) {
-    if (!isFinite(v) || Math.abs(v) < 0.005) return '0.00%';
-    return (v > 0 ? '+' : '') + v.toFixed(2) + '%';
-  }
-  function clsOf(v) { return v > 0.004 ? 'up' : v < -0.004 ? 'down' : 'flat'; }
-  function arrowOf(cls) { return cls === 'up' ? '▲' : cls === 'down' ? '▼' : '–'; }
   function fmtDate(t) {
     var d = new Date(t);
     var p = function (n) { return String(n).padStart(2, '0'); };
@@ -166,10 +176,6 @@
     try {
       return new Date(t).toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
     } catch (e) { return '--:--:--'; }
-  }
-  function topPct(rank) {
-    var v = rank / 100000; // rank / 10,000,000 * 100
-    return v.toFixed(5).replace(/0+$/, '').replace(/\.$/, '');
   }
   function firstChar(name) {
     var a = Array.from(String(name).trim());
@@ -202,9 +208,16 @@
     if (!realName) return alias || '';
     return (maskReal ? maskRealName(realName) : realName) + ' (' + (alias || '') + ')';
   }
-  function displayName(s) {
-    if (!s) return '';
-    return composeDisplayName(s.realName, s.alias || s.name, s.maskReal);
+  function displayName(p) {
+    if (!p) return '';
+    if (p.realName) return composeDisplayName(p.realName, p.alias || '', p.maskReal);
+    return p.alias || p.name || '';
+  }
+  /* 이름만 짧게 (그룹 타이틀 등 좁은 자리용) */
+  function displayShort(p) {
+    if (!p) return '';
+    if (p.realName) return p.maskReal ? maskRealName(p.realName) : p.realName;
+    return p.alias || p.name || '';
   }
 
   /* ─────────── 테마 (라이트 기본 + 다크 토글) ─────────── */
@@ -223,36 +236,27 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', th === 'dark' ? '#0B0E14' : '#F2F4F6');
     if (persist) { try { localStorage.setItem(THEME_KEY, th); } catch (e) { } }
-    if (state && detail) { var ds = findStock(detail.id); if (ds) drawChart(ds); }
   }
   function toggleTheme() {
     var next = currentTheme() === 'dark' ? 'light' : 'dark';
     applyTheme(next, true);
     showToast(next === 'dark' ? '다크 모드로 전환했어요' : '라이트 모드로 전환했어요');
   }
-  function palette() {
-    var cs = getComputedStyle(document.documentElement);
-    function v(n, f) { var x = (cs.getPropertyValue(n) || '').trim(); return x || f; }
-    return {
-      up: v('--up', '#F04452'), down: v('--down', '#3182F6'), flat: v('--flat', '#8B95A1'),
-      line: v('--line-2', '#D7DCE1'),
-      dotStroke: currentTheme() === 'dark' ? '#141A26' : '#FFFFFF'
-    };
-  }
 
-  /* ─────────── v3: 졸업 연도 → 출생연도 · 빠른년생 자동 계산 ─────────── */
+  /* ─────────── 졸업 연도 → 출생연도 · 빠른년생 자동 계산 ─────────── */
   function schoolMeta(type) { return SCHOOL_MAP[type] || SCHOOL_MAP['기타']; }
   function yyOf(year) { return pad2(((Number(year) % 100) + 100) % 100); }
   function birthOf(g) { return Number(g.gradYear) - schoolMeta(g.schoolType).offset; }
   function birthLabel(g) { var b = birthOf(g); return yyOf(b) + '년생 · 빠른 ' + yyOf(b + 1) + '년생'; }
   function groupName(g) { return g.school + ' ' + g.gradYear + '년 졸업'; }
   function groupTitle(g) { return groupName(g) + ' (' + birthLabel(g) + ')'; }
+  function groupShort(g) { return g.school + ' ' + yyOf(g.gradYear); }
 
-  /* ─────────── v3: 동창회 모임 상태 · 계산 ─────────── */
+  /* ─────────── 동창회 모임 상태 · 계산 ─────────── */
   function defaultGroups() {
     var now = Date.now();
     return SEED_GROUPS.map(function (g, i) {
-      return { id: g.id, code: g.code, schoolType: g.schoolType, school: g.school, gradYear: g.gradYear, createdAt: now - (3 - i) * 1000, seed: true };
+      return { id: g.id, code: g.code, schoolType: g.schoolType, school: g.school, gradYear: g.gradYear, createdAt: now - (3 - i) * 1000 };
     });
   }
   function normalizeGroups(list) {
@@ -267,10 +271,9 @@
       });
     }
     if (!out.length) return defaultGroups();
-    // 샘플 모임 3개가 빠져 있으면(예: 별도 상태) 보충
     SEED_GROUPS.forEach(function (sg) {
       var has = out.some(function (o) { return o.id === sg.id; });
-      if (!has) out.push({ id: sg.id, code: sg.code, schoolType: sg.schoolType, school: sg.school, gradYear: sg.gradYear, createdAt: 0, seed: true });
+      if (!has) out.push({ id: sg.id, code: sg.code, schoolType: sg.schoolType, school: sg.school, gradYear: sg.gradYear, createdAt: 0 });
     });
     return out;
   }
@@ -288,24 +291,7 @@
     return null;
   }
   function groupMembers(gid) {
-    return state.stocks.filter(function (s) { return s.groupId === gid; });
-  }
-  function weekChg(s) {
-    var w = s && s.hist && s.hist.w1;
-    if (!w || w.length < 2 || !(w[0] > 0)) return 0;
-    return (s.price - w[0]) / w[0] * 100;
-  }
-  function groupBoard(g) {
-    var mem = groupMembers(g.id).slice().sort(function (a, b) {
-      if (b.price !== a.price) return b.price - a.price;
-      return a.id < b.id ? -1 : 1;
-    });
-    var mvpId = null, best = -Infinity;
-    mem.forEach(function (s) {
-      var w = weekChg(s);
-      if (mvpId === null || w > best) { best = w; mvpId = s.id; }
-    });
-    return { members: mem, mvpId: mvpId, mvpWeek: mvpId ? best : 0 };
+    return state.profiles.filter(function (p) { return p.groupId === gid; });
   }
   function genGroupCode() {
     for (var t = 0; t < 50; t++) {
@@ -317,128 +303,130 @@
     return 'G' + String(Date.now() % 100000).padStart(5, '0');
   }
 
-  /* ─────────── v3: 친구 한마디(일촌평) ─────────── */
-  function seedComments() {
-    var now = Date.now();
-    var H = 3600 * 1000;
-    var raw = {
-      s01: [
-        { a: '박지훈', t: '야 요즘 잘 나가는구나! 다음 모임 총무 당첨ㅋㅋ', h: 5 },
-        { a: '김서연', t: '라이브 무대 진짜 멋졌어 · 우리 반 자랑거리 ㅎㅎ', h: 27 }
-      ],
-      s02: [
-        { a: '이준', t: '드라마 주연 축하해!! 다음 모임 때 사인 받을게ㅋㅋ', h: 9 },
-        { a: '최유리', t: '어릴 때부터 연기 잘하더니 결국 해냈네 · 축하해!', h: 40 }
-      ],
-      s03: [
-        { a: '정민아', t: '오랜만에 영상 봤는데 웃겨서 한참 봤어 ㅋㅋㅋ', h: 14 }
-      ],
-      s04: [
-        { a: '한예린', t: '스타일 진짜 좋다 · 우리 모임 패션왕 인정!', h: 20 }
-      ],
-      s05: [
-        { a: '강현우', t: '자작곡 들어봤어 · 다음 모임에서 라이브 한 곡 해줘!', h: 31 }
-      ],
-      s06: [
-        { a: '윤소라', t: '눈빛 연기 뭐야 · 다음 모임 총무 당첨ㅋㅋ', h: 18 }
-      ],
-      s07: [
-        { a: '전지호', t: '새벽 방송 보다가 잠 깼어 ㅋㅋㅋ 다음엔 우리 모임 이름도 불러 줘', h: 7 }
-      ],
-      s10: [
-        { a: '오동민', t: '요리 영상 보고 따라했는데 성공! 다음 모임엔 이거 들고 갈게', h: 23 }
-      ],
-      s13: [
-        { a: '김서연', t: '그림 너무 좋다 · 우리 동창회 공식 일러스트레이터 합격!', h: 12 }
-      ],
-      s14: [
-        { a: '신하은', t: '노래 진짜 잘 부른다 · 다음 모임 노래방 1등 예약', h: 16 }
-      ]
-    };
-    var out = {};
-    Object.keys(raw).forEach(function (sid) {
-      out[sid] = raw[sid].map(function (c, i) {
-        return { id: 'c_seed_' + sid + '_' + i, author: c.a, text: c.t, at: now - c.h * H, mine: false, reported: false };
-      });
-    });
-    return out;
-  }
-  function normalizeComment(c) {
-    if (!c || typeof c !== 'object') return null;
-    var text = String(c.text == null ? '' : c.text).replace(/\s+/g, ' ').trim();
-    if (!text) return null;
-    if (Array.from(text).length > CMT_MAX) text = Array.from(text).slice(0, CMT_MAX).join('');
-    var author = String(c.author == null ? '' : c.author).replace(/\s+/g, ' ').trim();
-    if (!author) author = '일촌';
-    if (Array.from(author).length > CMT_AUTHOR_MAX) author = Array.from(author).slice(0, CMT_AUTHOR_MAX).join('');
-    return {
-      id: typeof c.id === 'string' && c.id ? c.id : 'c' + hashStr(text + author + (c.at || '')).toString(36),
-      author: author, text: text,
-      at: typeof c.at === 'number' && isFinite(c.at) ? c.at : Date.now(),
-      mine: !!c.mine, reported: !!c.reported
-    };
-  }
-  function initComments(data) {
-    if (!data.comments || typeof data.comments !== 'object' || Array.isArray(data.comments)) data.comments = {};
-    if (!data.seedComments) {
-      var seeds = seedComments();
-      Object.keys(seeds).forEach(function (k) { if (!Array.isArray(data.comments[k])) data.comments[k] = seeds[k]; });
-      data.seedComments = true;
-    }
-    Object.keys(data.comments).forEach(function (k) {
-      if (!Array.isArray(data.comments[k])) { delete data.comments[k]; return; }
-      var arr = [];
-      data.comments[k].forEach(function (c) { var nc = normalizeComment(c); if (nc) arr.push(nc); });
-      if (arr.length) data.comments[k] = arr; else delete data.comments[k];
-    });
-    return data.comments;
-  }
-  function getComments(stockId) {
-    if (!state.comments || typeof state.comments !== 'object') state.comments = {};
-    if (!Array.isArray(state.comments[stockId])) state.comments[stockId] = [];
-    return state.comments[stockId];
-  }
-  function filterNormalize(t) {
-    return String(t || '').toLowerCase().replace(/[\s\-_.,~!@#$%^&*()+=|\\/:;"'<>{}\[\]?]/g, '');
-  }
-  function badWordIn(text) {
-    var norm = filterNormalize(text);
-    if (!norm) return null;
-    var collapsed = norm.replace(/(.)\1+/g, '$1');
-    for (var i = 0; i < BAD_WORDS.length; i++) {
-      var w = BAD_WORDS[i];
-      if (norm.indexOf(w) !== -1 || collapsed.indexOf(w) !== -1) return w;
-    }
-    return null;
-  }
-  function timeAgo(ts) {
-    var diff = Date.now() - ts;
-    if (!isFinite(diff) || diff < 0) diff = 0;
-    var m = Math.floor(diff / 60000);
-    if (m < 1) return '방금 전';
-    if (m < 60) return m + '분 전';
-    var h = Math.floor(m / 60);
-    if (h < 24) return h + '시간 전';
-    var d = Math.floor(h / 24);
-    if (d < 7) return d + '일 전';
-    var dt = new Date(ts);
-    return (dt.getMonth() + 1) + '.' + dt.getDate() + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
-  }
-  function defaultCmtAuthor() {
-    if (state && typeof state.cmtAuthorName === 'string' && state.cmtAuthorName) return state.cmtAuthorName;
-    var mine = (state && state.stocks) ? getUserStock() : null;
-    return (mine && (mine.alias || '').trim()) || '일촌';
-  }
-
-  /* ─────────── 일일 출석 · 미션 상태 ─────────── */
+  /* ─────────── 주간 응원 막대 (최근 7일 · 마지막 칸 = 오늘) ─────────── */
   function todayKey(ts) {
     var d = new Date(ts == null ? Date.now() : ts);
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
+  function seedWeekBars(id) {
+    var rnd = mulberry32(hashStr('star-week-bars:' + id));
+    var arr = [];
+    for (var i = 0; i < 6; i++) arr.push(1 + Math.floor(rnd() * 11));
+    arr.push(2 + Math.floor(rnd() * 8));
+    return arr;
+  }
+  function ensureWeekBars(p) {
+    var today = todayKey();
+    if (!Array.isArray(p.weekBars) || p.weekBars.length !== 7) {
+      p.weekBars = p.user ? [0, 0, 0, 0, 0, 0, 0] : seedWeekBars(p.id);
+      p.barsDate = today;
+    }
+    if (!p.barsDate) p.barsDate = today;
+    if (p.barsDate !== today) {
+      var d1 = new Date(p.barsDate + 'T00:00:00'), d2 = new Date(today + 'T00:00:00');
+      var diff = Math.round((d2 - d1) / 86400000);
+      if (isFinite(diff) && diff > 0) {
+        if (diff >= 7) p.weekBars = [0, 0, 0, 0, 0, 0, 0];
+        else {
+          p.weekBars = p.weekBars.slice(diff);
+          while (p.weekBars.length < 7) p.weekBars.push(0);
+        }
+        p.barsDate = today;
+      }
+    }
+    for (var i = 0; i < 7; i++) {
+      var n = Number(p.weekBars[i]);
+      p.weekBars[i] = isFinite(n) && n > 0 ? Math.round(n) : 0;
+    }
+  }
+  function weekCountOf(p) {
+    if (!p) return 0;
+    ensureWeekBars(p);
+    var s = 0;
+    for (var i = 0; i < 7; i++) s += p.weekBars[i];
+    return s;
+  }
+
+  /* ─────────── 추억 타이틀 4종 ─────────── */
+  function zeroTitleRow() {
+    var o = {};
+    TITLES.forEach(function (t) { o[t.key] = 0; });
+    return o;
+  }
+  function ensureTitleData() {
+    if (!state.titleVotes || typeof state.titleVotes !== 'object') state.titleVotes = {};
+    TITLES.forEach(function (t) { if (typeof state.titleVotes[t.key] !== 'string') state.titleVotes[t.key] = null; });
+    if (!state.titleCounts || typeof state.titleCounts !== 'object') state.titleCounts = {};
+    state.profiles.forEach(function (p) {
+      if (!state.titleCounts[p.id] || typeof state.titleCounts[p.id] !== 'object') {
+        if (p.user) { state.titleCounts[p.id] = zeroTitleRow(); return; }
+        var rnd = mulberry32(hashStr('star-title-count:' + p.id));
+        var row = {};
+        TITLES.forEach(function (t) {
+          var n = Math.floor(rnd() * 4);                 // 0 ~ 3
+          if (TITLE_SEED_LEADER[t.key] === p.id) n += 9 + Math.floor(rnd() * 5); // 9 ~ 13
+          row[t.key] = n;
+        });
+        state.titleCounts[p.id] = row;
+      } else {
+        TITLES.forEach(function (t) {
+          var n = Number(state.titleCounts[p.id][t.key]);
+          state.titleCounts[p.id][t.key] = isFinite(n) && n > 0 ? Math.round(n) : 0;
+        });
+      }
+    });
+    // 사라진 프로필의 득표수 정리
+    Object.keys(state.titleCounts).forEach(function (pid) {
+      if (!findProfile(pid)) delete state.titleCounts[pid];
+    });
+    TITLES.forEach(function (t) {
+      if (state.titleVotes[t.key] && !findProfile(state.titleVotes[t.key])) state.titleVotes[t.key] = null;
+    });
+  }
+  function titleCountOf(pid, key) {
+    var row = state.titleCounts && state.titleCounts[pid];
+    return row && row[key] ? row[key] : 0;
+  }
+  /* 타이틀 1위 — memberIds 를 주면 그 모임 안에서만 계산 */
+  function titleLeader(key, memberIds) {
+    var best = null, bestN = -1;
+    for (var i = 0; i < state.profiles.length; i++) {
+      var p = state.profiles[i];
+      if (memberIds && memberIds.indexOf(p.id) === -1) continue;
+      var n = titleCountOf(p.id, key);
+      if (n > bestN || (n === bestN && best && p.score > best.score)) { bestN = n; best = p; }
+    }
+    if (!best) return null;
+    return { id: best.id, count: Math.max(0, bestN) };
+  }
+  function voteTitle(key, pid) {
+    var p = findProfile(pid);
+    var t = TITLE_MAP[key];
+    if (!p || !t) return;
+    ensureTitleData();
+    var cur = state.titleVotes[key] || null;
+    if (cur === pid) {
+      state.titleVotes[key] = null;
+      state.titleCounts[pid][key] = Math.max(0, titleCountOf(pid, key) - 1);
+      saveState();
+      renderAll();
+      showToast(t.emoji + ' ' + t.name + ' 투표를 취소했어요');
+      return;
+    }
+    if (cur && state.titleCounts[cur]) state.titleCounts[cur][key] = Math.max(0, titleCountOf(cur, key) - 1);
+    state.titleVotes[key] = pid;
+    state.titleCounts[pid][key] = titleCountOf(pid, key) + 1;
+    var first = markMission('titleVote');
+    saveState();
+    renderAll();
+    showToast(t.emoji + ' ' + t.name + ' → ' + displayShort(p) + ' 에게 1표!' + (first ? ' · 오늘 미션 달성 (+500 P 받기)' : ''));
+  }
+
+  /* ─────────── 일일 출석 · 미션 상태 ─────────── */
   function defaultDaily() {
     return {
       attendDate: '', streak: 0, attendTotal: 0,
-      missions: { date: todayKey(), firstBuy: false, cardShare: false, viewed: [], paid: {} }
+      missions: { date: todayKey(), firstCheer: false, titleVote: false, cardShare: false, paid: {} }
     };
   }
   function normalizeDaily(d) {
@@ -449,11 +437,11 @@
     var today = todayKey();
     var m = d.missions;
     if (!m || typeof m !== 'object' || m.date !== today) {
-      m = { date: today, firstBuy: false, cardShare: false, viewed: [], paid: {} };
+      m = { date: today, firstCheer: false, titleVote: false, cardShare: false, paid: {} };
     } else {
-      if (typeof m.firstBuy !== 'boolean') m.firstBuy = false;
+      if (typeof m.firstCheer !== 'boolean') m.firstCheer = false;
+      if (typeof m.titleVote !== 'boolean') m.titleVote = false;
       if (typeof m.cardShare !== 'boolean') m.cardShare = false;
-      if (!Array.isArray(m.viewed)) m.viewed = [];
       if (!m.paid || typeof m.paid !== 'object') m.paid = {};
     }
     d.missions = m;
@@ -464,9 +452,9 @@
     return state.daily;
   }
   function missionState(m, id) {
-    if (id === 'firstBuy') return { done: !!m.firstBuy, progress: m.firstBuy ? 1 : 0, goal: 1 };
+    if (id === 'firstCheer') return { done: !!m.firstCheer, progress: m.firstCheer ? 1 : 0, goal: 1 };
+    if (id === 'titleVote') return { done: !!m.titleVote, progress: m.titleVote ? 1 : 0, goal: 1 };
     if (id === 'cardShare') return { done: !!m.cardShare, progress: m.cardShare ? 1 : 0, goal: 1 };
-    if (id === 'view3') return { done: m.viewed.length >= 3, progress: Math.min(3, m.viewed.length), goal: 3 };
     return { done: false, progress: 0, goal: 1 };
   }
   function unclaimedReady(m) {
@@ -489,31 +477,23 @@
     else d.streak = 1;
     d.attendDate = today;
     d.attendTotal += 1;
-    state.cash += ATTEND_REWARD;
+    state.points += ATTEND_REWARD;
     lastUpdate = Date.now();
     saveState();
     renderAll();
-    renderDaily();
+    renderDailyModal(d);
     showToast('출석 체크 완료! +' + fmt(ATTEND_REWARD) + ' P · 연속 ' + d.streak + '일차');
   }
   function markMission(id) {
     var d = getDaily();
-    if (id === 'firstBuy') { if (d.missions.firstBuy) return false; d.missions.firstBuy = true; }
+    if (id === 'firstCheer') { if (d.missions.firstCheer) return false; d.missions.firstCheer = true; }
+    else if (id === 'titleVote') { if (d.missions.titleVote) return false; d.missions.titleVote = true; }
     else if (id === 'cardShare') { if (d.missions.cardShare) return false; d.missions.cardShare = true; }
     else return false;
     saveState();
     renderDaily();
+    if (el.dailyModal && !el.dailyModal.hidden) renderDailyModal(d);
     return true;
-  }
-  function recordView(id) {
-    var d = getDaily();
-    if (d.missions.viewed.indexOf(id) !== -1) return;
-    d.missions.viewed.push(id);
-    if (d.missions.viewed.length > 30) d.missions.viewed = d.missions.viewed.slice(-30);
-    var reached = d.missions.viewed.length === 3;
-    saveState();
-    renderDaily();
-    if (reached) showToast('일일 미션 달성 · 관심 종목 3개 확인 (+' + fmt(500) + ' P 받기)');
   }
   function claimMission(id) {
     var mi = null;
@@ -524,11 +504,11 @@
     var st = missionState(d.missions, id);
     if (!st.done) { showToast('아직 미션을 완료하지 않았어요', 'warn'); return; }
     d.missions.paid[id] = true;
-    state.cash += mi.reward;
+    state.points += mi.reward;
     lastUpdate = Date.now();
     saveState();
     renderAll();
-    renderDaily();
+    renderDailyModal(d);
     showToast('미션 보상 +' + fmt(mi.reward) + ' P 지급 완료 · ' + mi.title);
   }
 
@@ -605,18 +585,18 @@
     return sh;
   }
   function boostActive() { return getShop().boostUntil > Date.now(); }
-  function getUserStock() {
-    for (var i = 0; i < state.stocks.length; i++) if (state.stocks[i].user) return state.stocks[i];
+  function getUserProfile() {
+    for (var i = 0; i < state.profiles.length; i++) if (state.profiles[i].user) return state.profiles[i];
     return null;
   }
-  function equippedFrame(s) {
-    if (!s || !s.user) return null;
+  function equippedFrame(p) {
+    if (!p || !p.user) return null;
     var sh = getShop();
     var it = sh.frame ? ITEM_MAP[sh.frame] : null;
     return it && it.type === 'frame' ? it : null;
   }
-  function equippedBadge(s) {
-    if (!s || !s.user) return null;
+  function equippedBadge(p) {
+    if (!p || !p.user) return null;
     var sh = getShop();
     var it = sh.badge ? ITEM_MAP[sh.badge] : null;
     return it && it.type === 'badge' ? it : null;
@@ -630,136 +610,232 @@
     return { active: sh[it.type] === it.id, owned: !!sh.owned[it.id] };
   }
 
-  /* ─────────── 시세 데이터 생성 ─────────── */
-  function genSeries(endPrice, n, trend, vol, rnd) {
-    var arr = new Array(n);
-    arr[n - 1] = endPrice;
-    var p = endPrice;
-    for (var i = n - 2; i >= 0; i--) {
-      var step = (rnd() - 0.5) * vol + trend / (n - 1);
-      p = p / (1 + step);
-      arr[i] = Math.max(100, Math.round(p));
-    }
-    return arr;
-  }
-
-  function buildSeedStock(p, idx, now) {
-    var rnd = mulberry32(hashStr('star-stock-seed:' + p.name + ':' + idx));
-    var price = p.price;
-    var dayTrend = -0.055 + rnd() * 0.15;   // −5.5% ~ +9.5%
-    var wTrend = -0.14 + rnd() * 0.38;
-    var mTrend = -0.28 + rnd() * 0.75;
-    var d1 = genSeries(price, D1_LEN, dayTrend, 0.014, rnd);
-    var w1 = genSeries(price, W1_LEN, wTrend, 0.009, rnd);
-    var m1 = genSeries(price, M1_LEN, mTrend, 0.015, rnd);
-    var listedAt = p.hoursAgo != null ? now - p.hoursAgo * 3600 * 1000 : now - p.daysAgo * 86400 * 1000;
+  /* ─────────── 상태 생성 · 마이그레이션 ─────────── */
+  function buildSeedProfile(seed, idx, now) {
     var sid = 's' + String(idx + 1).padStart(2, '0');
+    var joinedAt = seed.hoursAgo != null ? now - seed.hoursAgo * 3600 * 1000 : now - seed.daysAgo * 86400 * 1000;
     return {
-      id: sid,
-      name: p.name, category: p.category, bio: p.bio,
-      price: price, prevClose: d1[0],
-      hist: { d1: d1, w1: w1, m1: m1 },
-      listedAt: listedAt, isNew: !!p.isNew, user: false, updatedAt: now,
-      groupId: SEED_GROUP_OF[sid] || null
+      id: sid, name: seed.name, alias: '', realName: '', maskReal: false,
+      category: seed.category, bio: seed.bio, user: false,
+      score: seed.score, weekBars: null, barsDate: todayKey(),
+      joinedAt: joinedAt, isNew: !!seed.isNew, groupId: SEED_GROUP_OF[sid] || null, prevRank: null, updatedAt: now
     };
   }
-
   function defaultShop() {
     return { owned: {}, frame: null, badge: null, boostUntil: 0, spent: 0 };
   }
-
   function createInitialState() {
     var now = Date.now();
-    var stocks = SEED_PEOPLE.map(function (p, i) { return buildSeedStock(p, i, now); });
-    return {
-      v: 3, cash: INITIAL_CASH, holdings: {}, stocks: stocks,
-      trades: [], reports: [], settings: { live: true }, shop: defaultShop(),
-      daily: defaultDaily(), cooldowns: {},
+    var profiles = SEED_PEOPLE.map(function (p, i) { return buildSeedProfile(p, i, now); });
+    var st = {
+      v: 4, points: INITIAL_POINTS, profiles: profiles, myCheers: {}, cheerLog: [],
+      reports: [], shop: defaultShop(), daily: defaultDaily(), cooldowns: {},
       groups: defaultGroups(), comments: seedComments(), seedComments: true,
-      pendingGroupId: null, cmtAuthorName: ''
+      titleVotes: { funny: null, loyal: null, snack: null, glow: null },
+      titleCounts: {}, pendingGroupId: null, cmtAuthorName: '', activeGroupId: null
+    };
+    state = st;
+    ensureTitleData();
+    assignPrevRanks();
+    st.profiles.forEach(ensureWeekBars);
+    return st;
+  }
+  function assignPrevRanks() {
+    var sorted = state.profiles.slice().sort(byScore);
+    sorted.forEach(function (p, i) {
+      if (p.prevRank != null) return;
+      if (p.user) { p.prevRank = null; return; }
+      var rnd = mulberry32(hashStr('star-prev-rank:' + p.id));
+      var delta = Math.round((rnd() - 0.5) * 6);      // −3 ~ +3
+      p.prevRank = Math.max(1, Math.min(state.profiles.length, (i + 1) - delta));
+    });
+  }
+  function normalizeProfile(p, now) {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string') return null;
+    var out = {
+      id: p.id,
+      name: typeof p.name === 'string' ? p.name : '',
+      alias: typeof p.alias === 'string' ? p.alias : '',
+      realName: typeof p.realName === 'string' ? p.realName : '',
+      maskReal: !!p.maskReal,
+      category: typeof p.category === 'string' && p.category ? p.category : '동창',
+      bio: typeof p.bio === 'string' ? p.bio : '',
+      user: !!p.user,
+      score: Math.max(0, Math.round(Number(p.score) || 0)),
+      weekBars: Array.isArray(p.weekBars) && p.weekBars.length === 7 ? p.weekBars.slice() : null,
+      barsDate: typeof p.barsDate === 'string' ? p.barsDate : '',
+      joinedAt: typeof p.joinedAt === 'number' && isFinite(p.joinedAt) ? p.joinedAt : now,
+      isNew: !!p.isNew,
+      groupId: typeof p.groupId === 'string' ? p.groupId : null,
+      prevRank: typeof p.prevRank === 'number' && isFinite(p.prevRank) ? p.prevRank : null,
+      updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : now
+    };
+    if (!out.name && out.realName) out.name = composeDisplayName(out.realName, out.alias, out.maskReal);
+    if (out.user && out.score < NEW_PROFILE_SCORE) out.score = NEW_PROFILE_SCORE;
+    return out;
+  }
+
+  /* v3(starStock.v2) → v4 마이그레이션: 응원 포인트·프로필·모임·댓글·상점·출석 보존, 타이틀 자동 시드 */
+  function migrateFromV3(data, fromV1) {
+    var now = Date.now();
+    var holdings = data.holdings && typeof data.holdings === 'object' ? data.holdings : {};
+    var points = typeof data.cash === 'number' && isFinite(data.cash) ? data.cash : INITIAL_POINTS;
+    var profiles = [];
+    (Array.isArray(data.stocks) ? data.stocks : []).forEach(function (s) {
+      if (!s || typeof s !== 'object' || typeof s.id !== 'string') return;
+      var h = holdings[s.id];
+      if (h && h.qty > 0 && s.price > 0) points += Math.round(h.qty * s.price);   // 응원 중이던 금액은 포인트로 돌려받음
+      var name = s.name || '';
+      if (!s.user && fromV1) {
+        var idx = -1;
+        var m = /^s(\d{2})$/.exec(String(s.id));
+        if (m) {
+          var n = parseInt(m[1], 10) - 1;
+          if (n >= 0 && n < SEED_PEOPLE.length) idx = n;
+        }
+        if (idx < 0) idx = OLD_SEED_NAMES.indexOf(name);
+        if (idx >= 0) name = SEED_PEOPLE[idx].name;
+        else if (OLD_SEED_NAMES.indexOf(name) !== -1) name = SEED_PEOPLE[hashStr(name + s.id) % SEED_PEOPLE.length].name;
+      }
+      var p = normalizeProfile({
+        id: s.id, name: name, alias: s.alias || '', realName: s.realName || '', maskReal: !!s.maskReal,
+        category: s.category, bio: s.bio, user: !!s.user,
+        score: s.price, weekBars: null, barsDate: todayKey(),
+        joinedAt: typeof s.listedAt === 'number' ? s.listedAt : now, isNew: !!s.isNew,
+        groupId: typeof s.groupId === 'string' ? s.groupId : null, prevRank: null, updatedAt: now
+      }, now);
+      if (p) profiles.push(p);
+    });
+    if (!profiles.length) return null;
+
+    // 출석·미션 (firstBuy → firstCheer 로 이름만 바꿔 보존)
+    var daily = normalizeDaily(data.daily);
+    if (data.daily && data.daily.missions && data.daily.missions.date === todayKey()) {
+      var om = data.daily.missions;
+      if (typeof om.firstBuy === 'boolean') daily.missions.firstCheer = daily.missions.firstCheer || om.firstBuy;
+      if (typeof om.cardShare === 'boolean') daily.missions.cardShare = daily.missions.cardShare || om.cardShare;
+      if (om.paid && typeof om.paid === 'object') {
+        if (om.paid.firstBuy) daily.missions.paid.firstCheer = true;
+        if (om.paid.cardShare) daily.missions.paid.cardShare = true;
+      }
+    }
+    var comments = data.comments && typeof data.comments === 'object' && !Array.isArray(data.comments) ? data.comments : {};
+
+    return {
+      v: 4, points: Math.max(0, Math.round(points)), profiles: profiles,
+      myCheers: {}, cheerLog: [],
+      reports: Array.isArray(data.reports) ? data.reports : [],
+      shop: data.shop && typeof data.shop === 'object' ? data.shop : defaultShop(),
+      daily: daily,
+      cooldowns: data.cooldowns && typeof data.cooldowns === 'object' ? data.cooldowns : {},
+      groups: data.groups,
+      comments: comments, seedComments: !!data.seedComments,
+      cmtAuthorName: typeof data.cmtAuthorName === 'string' ? data.cmtAuthorName : '',
+      pendingGroupId: typeof data.pendingGroupId === 'string' ? data.pendingGroupId : null,
+      activeGroupId: null
     };
   }
 
-  /* ─────────── v1 → v2 마이그레이션 ─────────── */
-  function upgradeStockShape(s, fromV1) {
-    if (!s || typeof s !== 'object') return;
-    if (s.user) {
-      if (typeof s.alias !== 'string' || !s.alias) s.alias = s.name || '내 프로필';
-      if (typeof s.realName !== 'string') s.realName = '';
-      if (typeof s.maskReal !== 'boolean') s.maskReal = false;
-      s.name = displayName(s);
-    } else if (fromV1) {
-      // v1 시드 종목: id(s01~s16) 또는 옛 이름으로 찾아 v2 가상 인물 이름으로 교체
-      var idx = -1;
-      var m = /^s(\d{2})$/.exec(String(s.id || ''));
-      if (m) {
-        var n = parseInt(m[1], 10) - 1;
-        if (n >= 0 && n < SEED_PEOPLE.length) idx = n;
-      }
-      if (idx < 0) idx = OLD_SEED_NAMES.indexOf(s.name);
-      if (idx < 0) idx = OLD_SEED_NAMES.indexOf(s.name);
-      if (idx >= 0 && idx < SEED_PEOPLE.length) s.name = SEED_PEOPLE[idx].name;
-      else if (OLD_SEED_NAMES.indexOf(s.name) !== -1) {
-        // 알 수 없는 v1 시드 이름은 일반 창작 이름으로 대체
-        s.name = SEED_PEOPLE[hashStr(s.name + s.id) % SEED_PEOPLE.length].name;
-      }
-    }
-  }
-
   function normalizeState(data, fromV1) {
-    if (!data || !Array.isArray(data.stocks) || !data.stocks.length) return null;
-    if (typeof data.cash !== 'number' || !isFinite(data.cash)) data.cash = INITIAL_CASH;
-    data.holdings = data.holdings || {};
-    data.trades = Array.isArray(data.trades) ? data.trades : [];
-    data.reports = Array.isArray(data.reports) ? data.reports : [];
-    data.settings = data.settings || { live: true };
-    if (typeof data.settings.live !== 'boolean') data.settings.live = true;
-    for (var i = 0; i < data.stocks.length; i++) {
-      var s = data.stocks[i];
-      if (!s || !s.hist || !Array.isArray(s.hist.d1) || s.hist.d1.length < 2) return null;
-      if (!Array.isArray(s.hist.w1) || s.hist.w1.length < 2) s.hist.w1 = s.hist.d1.slice();
-      if (!Array.isArray(s.hist.m1) || s.hist.m1.length < 2) s.hist.m1 = s.hist.d1.slice();
-      if (typeof s.prevClose !== 'number' || !s.prevClose) s.prevClose = s.hist.d1[0];
-      if (typeof s.listedAt !== 'number') s.listedAt = Date.now();
-      upgradeStockShape(s, fromV1);
-    }
-    if (!data.shop || typeof data.shop !== 'object') data.shop = defaultShop();
-    if (!data.shop.owned || typeof data.shop.owned !== 'object') data.shop.owned = {};
-    if (typeof data.shop.frame !== 'string') data.shop.frame = null;
-    if (typeof data.shop.badge !== 'string') data.shop.badge = null;
-    if (typeof data.shop.boostUntil !== 'number' || !isFinite(data.shop.boostUntil)) data.shop.boostUntil = 0;
-    if (typeof data.shop.spent !== 'number' || !isFinite(data.shop.spent)) data.shop.spent = 0;
-    // 유효하지 않은 장착 아이템 정리
-    if (data.shop.frame && (!ITEM_MAP[data.shop.frame] || ITEM_MAP[data.shop.frame].type !== 'frame' || !data.shop.owned[data.shop.frame])) data.shop.frame = null;
-    if (data.shop.badge && (!ITEM_MAP[data.shop.badge] || ITEM_MAP[data.shop.badge].type !== 'badge' || !data.shop.owned[data.shop.badge])) data.shop.badge = null;
-    // v2.5: 출석/미션 상태 · 거래 쿨다운
-    data.daily = normalizeDaily(data.daily);
-    if (!data.cooldowns || typeof data.cooldowns !== 'object') data.cooldowns = {};
-    var nowTs = Date.now();
-    Object.keys(data.cooldowns).forEach(function (k) {
-      var v = Number(data.cooldowns[k]);
-      if (!isFinite(v) || v <= nowTs) delete data.cooldowns[k];
-      else data.cooldowns[k] = v;
+    if (!data || typeof data !== 'object') return null;
+    var now = Date.now();
+    var st;
+    if (Array.isArray(data.profiles)) {
+      var list = [];
+      data.profiles.forEach(function (x) { var p = normalizeProfile(x, now); if (p) list.push(p); });
+      if (!list.length) return null;
+      st = {
+        v: 4,
+        points: typeof data.points === 'number' && isFinite(data.points) ? data.points : INITIAL_POINTS,
+        profiles: list,
+        myCheers: data.myCheers && typeof data.myCheers === 'object' ? data.myCheers : {},
+        cheerLog: Array.isArray(data.cheerLog) ? data.cheerLog : [],
+        reports: Array.isArray(data.reports) ? data.reports : [],
+        shop: data.shop, daily: data.daily, cooldowns: data.cooldowns,
+        groups: data.groups, comments: data.comments, seedComments: true,
+        titleVotes: data.titleVotes, titleCounts: data.titleCounts,
+        pendingGroupId: typeof data.pendingGroupId === 'string' ? data.pendingGroupId : null,
+        cmtAuthorName: typeof data.cmtAuthorName === 'string' ? data.cmtAuthorName : '',
+        activeGroupId: typeof data.activeGroupId === 'string' ? data.activeGroupId : null
+      };
+    } else if (Array.isArray(data.stocks)) {
+      st = migrateFromV3(data, fromV1);
+      if (!st) return null;
+    } else return null;
+
+    state = st;
+    if (typeof state.points !== 'number' || !isFinite(state.points) || state.points < 0) state.points = INITIAL_POINTS;
+    state.points = Math.round(state.points);
+
+    // 내 응원 정리
+    var cleanCheers = {};
+    Object.keys(state.myCheers).forEach(function (pid) {
+      var c = state.myCheers[pid];
+      if (!findProfile(pid) || !c || typeof c !== 'object') return;
+      var pts = Number(c.pts), n = Number(c.n);
+      if (!isFinite(pts) || pts <= 0) return;
+      cleanCheers[pid] = { pts: Math.round(pts), n: isFinite(n) && n > 0 ? Math.round(n) : 1, at: typeof c.at === 'number' ? c.at : now };
     });
-    // v3: 동창회 모임 · 친구 한마디 · 딥링크 대기 모임 (v2.5 데이터 자동 이관)
-    data.groups = normalizeGroups(data.groups);
-    data.comments = initComments(data);
-    data.seedComments = true;
-    if (typeof data.pendingGroupId !== 'string') data.pendingGroupId = null;
-    if (typeof data.cmtAuthorName !== 'string') data.cmtAuthorName = '';
-    var gids = {};
-    data.groups.forEach(function (g) { gids[g.id] = true; });
-    for (var si = 0; si < data.stocks.length; si++) {
-      var stk = data.stocks[si];
-      if (stk.user) {
-        if (typeof stk.groupId !== 'string' || !gids[stk.groupId]) stk.groupId = null;
-      } else if (typeof stk.groupId !== 'string' || !gids[stk.groupId]) {
-        stk.groupId = SEED_GROUP_OF[stk.id] && gids[SEED_GROUP_OF[stk.id]] ? SEED_GROUP_OF[stk.id] : null;
-      }
+    state.myCheers = cleanCheers;
+
+    // 상점 정규화
+    if (!state.shop || typeof state.shop !== 'object') state.shop = defaultShop();
+    var sh = state.shop;
+    if (!sh.owned || typeof sh.owned !== 'object') sh.owned = {};
+    if (typeof sh.frame !== 'string') sh.frame = null;
+    if (typeof sh.badge !== 'string') sh.badge = null;
+    if (typeof sh.boostUntil !== 'number' || !isFinite(sh.boostUntil)) sh.boostUntil = 0;
+    if (typeof sh.spent !== 'number' || !isFinite(sh.spent)) sh.spent = 0;
+    if (sh.frame && (!ITEM_MAP[sh.frame] || ITEM_MAP[sh.frame].type !== 'frame' || !sh.owned[sh.frame])) sh.frame = null;
+    if (sh.badge && (!ITEM_MAP[sh.badge] || ITEM_MAP[sh.badge].type !== 'badge' || !sh.owned[sh.badge])) sh.badge = null;
+
+    state.daily = normalizeDaily(state.daily);
+    if (!state.cooldowns || typeof state.cooldowns !== 'object') state.cooldowns = {};
+    var nowTs = Date.now();
+    Object.keys(state.cooldowns).forEach(function (k) {
+      var v = Number(state.cooldowns[k]);
+      if (!isFinite(v) || v <= nowTs) delete state.cooldowns[k];
+      else state.cooldowns[k] = v;
+    });
+
+    // 모임 · 댓글
+    state.groups = normalizeGroups(state.groups);
+    if (!state.comments || typeof state.comments !== 'object' || Array.isArray(state.comments)) { state.comments = {}; state.seedComments = false; }
+    if (!state.seedComments) {
+      var seeds = seedComments();
+      Object.keys(seeds).forEach(function (k) { if (!Array.isArray(state.comments[k])) state.comments[k] = seeds[k]; });
+      state.seedComments = true;
     }
-    if (data.pendingGroupId && !gids[data.pendingGroupId]) data.pendingGroupId = null;
-    data.v = 3;
-    return data;
+    Object.keys(state.comments).forEach(function (k) {
+      if (!Array.isArray(state.comments[k])) { delete state.comments[k]; return; }
+      if (!findProfile(k)) { delete state.comments[k]; return; }
+      var arr = [];
+      state.comments[k].forEach(function (c) { var nc = normalizeComment(c); if (nc) arr.push(nc); });
+      if (arr.length) state.comments[k] = arr; else delete state.comments[k];
+    });
+    if (typeof state.cmtAuthorName !== 'string') state.cmtAuthorName = '';
+
+    // 모임 배정 정리
+    var gids = {};
+    state.groups.forEach(function (g) { gids[g.id] = true; });
+    state.profiles.forEach(function (p) {
+      if (p.user) {
+        if (typeof p.groupId !== 'string' || !gids[p.groupId]) p.groupId = null;
+      } else if (typeof p.groupId !== 'string' || !gids[p.groupId]) {
+        p.groupId = SEED_GROUP_OF[p.id] && gids[SEED_GROUP_OF[p.id]] ? SEED_GROUP_OF[p.id] : null;
+      }
+    });
+    if (state.pendingGroupId && !gids[state.pendingGroupId]) state.pendingGroupId = null;
+    if (state.activeGroupId && !gids[state.activeGroupId]) state.activeGroupId = null;
+
+    state.titleVotes = state.titleVotes && typeof state.titleVotes === 'object' ? state.titleVotes : {};
+    state.titleCounts = state.titleCounts && typeof state.titleCounts === 'object' ? state.titleCounts : {};
+    ensureTitleData();
+    assignPrevRanks();
+    state.profiles.forEach(ensureWeekBars);
+
+    state.v = 4;
+    return state;
   }
 
   function loadState() {
@@ -774,11 +850,7 @@
       var legacy = localStorage.getItem(LEGACY_KEY);
       if (legacy) {
         var d1 = normalizeState(JSON.parse(legacy), true);
-        if (d1) {
-          state = d1;
-          saveState();
-          return d1;
-        }
+        if (d1) { saveState(); return d1; }
       }
     } catch (e2) { /* ignore */ }
     return createInitialState();
@@ -789,34 +861,50 @@
   }
 
   /* ─────────── 계산 ─────────── */
-  function findStock(id) {
-    for (var i = 0; i < state.stocks.length; i++) if (state.stocks[i].id === id) return state.stocks[i];
+  function byScore(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.id < b.id ? -1 : 1;
+  }
+  function findProfile(id) {
+    for (var i = 0; i < state.profiles.length; i++) if (state.profiles[i].id === id) return state.profiles[i];
     return null;
   }
-  function changePct(s) { return s.prevClose > 0 ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0; }
   function getRanks() {
-    var sorted = state.stocks.slice().sort(function (a, b) {
-      if (b.price !== a.price) return b.price - a.price;
-      return a.id < b.id ? -1 : 1;
-    });
+    var sorted = state.profiles.slice().sort(byScore);
     var m = new Map();
-    sorted.forEach(function (s, i) { m.set(s.id, i + 1); });
+    sorted.forEach(function (p, i) { m.set(p.id, i + 1); });
     return m;
   }
-  function portfolioStats() {
-    var stockVal = 0, cost = 0;
-    Object.keys(state.holdings).forEach(function (id) {
-      var h = state.holdings[id]; if (!h || !(h.qty > 0)) return;
-      var s = findStock(id); if (!s) return;
-      stockVal += h.qty * s.price;
-      cost += h.qty * h.avg;
+  function rankTrend(p, rank) {
+    if (p.prevRank == null) return { dir: 'new', txt: '신규' };
+    var d = p.prevRank - rank;
+    if (d > 0) return { dir: 'up', txt: '▲' + d };
+    if (d < 0) return { dir: 'down', txt: '▼' + (-d) };
+    return { dir: 'flat', txt: '–' };
+  }
+  function myCheer(pid) {
+    if (!state.myCheers || typeof state.myCheers !== 'object') state.myCheers = {};
+    var c = state.myCheers[pid];
+    return (c && c.pts > 0) ? c : null;
+  }
+  function myCheerTotal() {
+    var t = 0;
+    Object.keys(state.myCheers || {}).forEach(function (pid) { var c = state.myCheers[pid]; if (c && c.pts > 0) t += c.pts; });
+    return t;
+  }
+  function myCheerCount() {
+    var n = 0;
+    Object.keys(state.myCheers || {}).forEach(function (pid) { var c = state.myCheers[pid]; if (c && c.pts > 0) n += (c.n || 0); });
+    return n;
+  }
+  function groupBoard(g) {
+    var mem = groupMembers(g.id).slice().sort(byScore);
+    var mvpId = null, best = -1;
+    mem.forEach(function (p) {
+      var w = weekCountOf(p);
+      if (mvpId === null || w > best) { best = w; mvpId = p.id; }
     });
-    var items = getShop().spent || 0;
-    var total = state.cash + stockVal + items;
-    return {
-      cash: state.cash, stockVal: stockVal, cost: cost, items: items, total: total,
-      pl: total - INITIAL_CASH, ret: (total - INITIAL_CASH) / INITIAL_CASH * 100
-    };
+    return { members: mem, mvpId: mvpId, mvpCount: mvpId ? best : 0 };
   }
 
   /* ─────────── 토스트 ─────────── */
@@ -849,7 +937,7 @@
     modalStack = modalStack.filter(function (x) { return x !== id; });
     setTimeout(function () { if (!m.classList.contains('open')) m.hidden = true; }, 250);
     if (!modalStack.length) document.body.classList.remove('modal-open');
-    if (id === 'detailModal') { detail = null; chartGeom = null; stopCooldownTimer(); }
+    if (id === 'detailModal') { detail = null; stopCooldownTimer(); }
     if (id === 'confirmModal') confirmCb = null;
     if (id === 'reportModal') reportTargetId = null;
     if (id === 'editModal') editId = null;
@@ -876,319 +964,264 @@
     openModal('confirmModal');
   }
 
-  /* ─────────── 헤더 / 지갑 ─────────── */
+  /* ─────────── 헤더 / 응원 포인트 ─────────── */
   function renderHeader() {
-    var st = portfolioStats();
-    var cls = clsOf(st.ret);
-    el.totalAssets.textContent = fmt(st.total);
-    el.cashVal.textContent = fmt(st.cash);
-    el.returnBadge.className = 'ret-badge ' + cls;
-    el.returnBadge.textContent = (cls === 'flat' ? '' : arrowOf(cls) + ' ') + fmtPct(st.ret);
-  }
-
-  /* ─────────── 실시간 티커 ─────────── */
-  function renderTicker() {
-    var sig = state.stocks.map(function (s) { return s.id; }).join(',');
-    if (sig !== tickerSig) {
-      tickerSig = sig;
-      var items = ['<span class="tick-item idx" data-id="__IDX__"><span class="tick-name">STAR 지수</span><span class="tick-price">–</span><span class="tick-chg flat">–</span></span>'];
-      state.stocks.forEach(function (s) {
-        items.push('<span class="tick-item" data-id="' + s.id + '"><span class="tick-name">' + esc(displayName(s)) + '</span><span class="tick-price">–</span><span class="tick-chg flat">–</span></span>');
-      });
-      var group = '<div class="ticker-group">' + items.join('') + '</div>';
-      el.tickerTrack.innerHTML = group + group;
-    }
-    updateTickerValues();
-  }
-
-  function updateTickerValues() {
-    var stocks = state.stocks;
-    var sum = 0, upN = 0, downN = 0;
-    stocks.forEach(function (s) {
-      sum += s.price / s.prevClose;
-      var c = changePct(s);
-      if (c > 0.004) upN++; else if (c < -0.004) downN++;
-    });
-    var ratio = stocks.length ? sum / stocks.length : 1;
-    var idxVal = 1000 * ratio;
-    var idxChg = (ratio - 1) * 100;
-    var idxTxt = idxVal.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-    var nodes = el.tickerTrack.querySelectorAll('.tick-item');
-    for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i], id = node.dataset.id;
-      var priceTxt, chg;
-      if (id === '__IDX__') { priceTxt = idxTxt; chg = idxChg; }
-      else {
-        var s = findStock(id); if (!s) continue;
-        priceTxt = fmt(s.price); chg = changePct(s);
-      }
-      var pEl = node.querySelector('.tick-price'), cEl = node.querySelector('.tick-chg');
-      if (pEl) pEl.textContent = priceTxt;
-      if (cEl) {
-        var c = clsOf(chg);
-        cEl.textContent = (c === 'up' ? '▲' : c === 'down' ? '▼' : '–') + ' ' + Math.abs(chg).toFixed(2) + '%';
-        cEl.className = 'tick-chg ' + c;
-      }
-    }
-    el.marketBreadth.innerHTML = '<span class="up">상승 ' + upN + '</span> · <span class="down">하락 ' + downN + '</span>';
+    el.totalAssets.textContent = fmt(state.points);
+    el.cashVal.textContent = fmt(state.points);
+    var cheered = myCheerTotal();
+    el.cheerBadge.className = 'ret-badge ' + (cheered > 0 ? 'down' : 'flat');
+    el.cheerBadge.textContent = '응원 중 ' + fmt(cheered) + ' P';
   }
 
   /* ─────────── 아바타 / 장착 표시 헬퍼 ─────────── */
-  function avatarHtml(s, size) {
-    var f = equippedFrame(s);
-    var nm = displayName(s);
+  function avatarHtml(p, size) {
+    var f = equippedFrame(p);
+    var nm = displayName(p);
     return '<span class="avatar' + (size ? ' ' + size : '') + (f ? ' frame-' + f.key : '') + '" style="' + avatarStyle(nm) + '" aria-hidden="true">' + esc(firstChar(nm)) + '</span>';
   }
-  function equipChipsHtml(s) {
-    if (!s || !s.user) return '';
+  function equipChipsHtml(p) {
+    if (!p || !p.user) return '';
     var out = '';
-    var b = equippedBadge(s);
+    var b = equippedBadge(p);
     if (b) out += '<span class="chip-eq badge-eq b-' + b.key + '">' + esc(b.name) + '</span>';
-    if (boostActive()) out += '<span class="chip-eq badge-boost">부스트</span>';
+    if (boostActive()) out += '<span class="chip-eq badge-boost">상단 노출</span>';
     return out;
   }
 
-  /* ─────────── 종목 리스트 ─────────── */
-  function sparkSvg(s) {
-    var arr = s.hist.d1;
-    var n = arr.length;
-    if (n < 2) return '';
-    var min = Infinity, max = -Infinity;
-    for (var i = 0; i < n; i++) { if (arr[i] < min) min = arr[i]; if (arr[i] > max) max = arr[i]; }
-    var W = 56, H = 24, pad = 3;
-    var pts = [];
-    for (var k = 0; k < n; k++) {
-      var x = 1 + (k / (n - 1)) * 54;
-      var y = (max === min) ? 12 : (H - pad - ((arr[k] - min) / (max - min)) * (H - pad * 2));
-      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
-    }
-    var line = pts.join(' ');
-    return '<polygon points="1,24 ' + line + ' 55,24" fill="currentColor" opacity=".1"/>' +
-      '<polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
-  }
-
-  function rowHtml(s, rank) {
-    var chg = changePct(s), cls = clsOf(chg);
-    var hold = state.holdings[s.id];
-    var nm = displayName(s);
-    var boosted = !!(s.user && boostActive());
+  /* ─────────── 전체 랭킹 목록 ─────────── */
+  function rowHtml(p, rank) {
+    var nm = displayName(p);
+    var tr = rankTrend(p, rank);
+    var wc = weekCountOf(p);
+    var boosted = !!(p.user && boostActive());
     var badges = '';
-    if (s.user) {
-      badges += '<span class="badge badge-mine">내 등록</span>';
-      var eb = equippedBadge(s);
+    if (p.user) {
+      badges += '<span class="badge badge-mine">내 프로필</span>';
+      var eb = equippedBadge(p);
       if (eb) badges += '<span class="badge badge-eq b-' + eb.key + '">' + esc(eb.name) + '</span>';
-      if (boosted) badges += '<span class="badge badge-boost">부스트</span>';
-    } else if (s.isNew) badges += '<span class="badge badge-new">NEW</span>';
-    var sub;
-    if (activeTab === 'portfolio' && hold && hold.qty > 0) {
-      var val = hold.qty * s.price, cost = hold.qty * hold.avg, pl = val - cost, pp = cost > 0 ? (pl / cost) * 100 : 0;
-      sub = '평단 ' + fmt(hold.avg) + ' P <span class="sep">·</span> <span class="' + clsOf(pl) + '">' + fmtPct(pp) + '</span>';
-    } else if (hold && hold.qty > 0) {
-      sub = '보유 ' + fmt(hold.qty) + '주 <span class="sep">·</span> 상위 ' + topPct(rank) + '%';
-    } else {
-      sub = '전체 상위 ' + topPct(rank) + '%';
-    }
-    return '<li class="row' + (boosted ? ' boosted' : '') + '" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' ' + esc(s.category) + ', ' + fmt(s.price) + ' 포인트, ' + fmtPct(chg) + ' 상세 보기">' +
+      if (boosted) badges += '<span class="badge badge-boost">상단 노출</span>';
+    } else if (p.isNew) badges += '<span class="badge badge-new">NEW</span>';
+    var g = p.groupId ? findGroupById(p.groupId) : null;
+    var sub = '이번 주 응원 ' + fmt(wc) + '<span class="sep">·</span>' + (g ? esc(groupShort(g)) : '모임 없음');
+    return '<li class="row' + (boosted ? ' boosted' : '') + '" data-id="' + p.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' ' + esc(p.category) + ', 응원 점수 ' + fmt(p.score) + '점, ' + rank + '위, 상세 보기">' +
       '<span class="rank' + (rank <= 3 ? ' top rank-' + rank : '') + '">' + rank + '</span>' +
-      avatarHtml(s) +
+      avatarHtml(p) +
       '<div class="row-main">' +
-        '<div class="row-name"><span class="name">' + esc(nm) + '</span><span class="tag">' + esc(s.category) + '</span>' + badges + '</div>' +
+        '<div class="row-name"><span class="name">' + esc(nm) + '</span><span class="tag">' + esc(p.category) + '</span>' + badges + '</div>' +
         '<div class="row-sub">' + sub + '</div>' +
       '</div>' +
-      '<svg class="spark ' + cls + '" viewBox="0 0 56 24" preserveAspectRatio="none" aria-hidden="true">' + sparkSvg(s) + '</svg>' +
-      '<div class="row-price"><div class="price">' + fmt(s.price) + '<i>P</i></div><div class="chg ' + cls + '">' + arrowOf(cls) + ' ' + fmtPct(chg) + '</div></div>' +
+      '<div class="row-price"><div class="price">' + fmt(p.score) + '<i>점</i></div><div class="chg ' + tr.dir + '">' + tr.txt + '</div></div>' +
     '</li>';
-  }
-
-  function renderPortfolioSummary() {
-    if (activeTab !== 'portfolio') { el.portfolioSummary.hidden = true; return; }
-    var st = portfolioStats();
-    var cls = clsOf(st.pl);
-    el.portfolioSummary.hidden = false;
-    el.portfolioSummary.innerHTML =
-      '<div class="ps-grid">' +
-        '<div class="ps-cell"><span>총 평가자산</span><b>' + fmt(st.total) + ' P</b><small class="' + clsOf(st.ret) + '">' + arrowOf(clsOf(st.ret)) + ' ' + fmtPct(st.ret) + '</small></div>' +
-        '<div class="ps-cell"><span>주식 평가액</span><b>' + fmt(st.stockVal) + ' P</b><small>투입 원금 ' + fmt(st.cost) + ' P</small></div>' +
-        '<div class="ps-cell"><span>평가손익</span><b class="' + cls + '">' + (st.pl > 0 ? '+' : '') + fmt(st.pl) + ' P</b><small>현금 ' + fmt(st.cash) + ' P' + (st.items > 0 ? ' · 아이템 ' + fmt(st.items) + ' P' : '') + '</small></div>' +
-      '</div>';
   }
 
   function renderBoostBanner() {
     var b = el.boostBanner;
     if (!b) return;
     var sh = getShop();
-    var mine = getUserStock();
+    var mine = getUserProfile();
     if (!(sh.boostUntil > Date.now()) || !mine) {
       b.hidden = true; b.innerHTML = ''; return;
     }
-    var chg = changePct(mine), cls = clsOf(chg);
     var rank = getRanks().get(mine.id) || 0;
     b.hidden = false;
-    b.innerHTML = '<button class="bb-inner" type="button" data-boost-id="' + esc(mine.id) + '" aria-label="부스트 추천 종목 ' + esc(displayName(mine)) + ' 상세 보기">' +
-      '<span class="bb-tag">부스트</span>' +
+    b.innerHTML = '<button class="bb-inner" type="button" data-boost-id="' + esc(mine.id) + '" aria-label="상단 노출 중인 내 프로필 ' + esc(displayName(mine)) + ' 상세 보기">' +
+      '<span class="bb-tag">상단 노출</span>' +
       '<span class="bb-main">' +
         '<span class="bb-name">' + esc(displayName(mine)) + '</span>' +
         '<span class="bb-sub">랭킹 상단 추천 · 전체 ' + rank + '위 · 남은 <span class="boost-clock" data-until="' + sh.boostUntil + '">' + fmtRemain(sh.boostUntil - Date.now()) + '</span></span>' +
       '</span>' +
-      '<span class="bb-price"><b>' + fmt(mine.price) + '<i>P</i></b><span class="' + cls + '">' + arrowOf(cls) + ' ' + fmtPct(chg) + '</span></span>' +
+      '<span class="bb-price"><b>' + fmt(mine.score) + '<i>점</i></b><span class="flat">이번 주 ' + fmt(weekCountOf(mine)) + '</span></span>' +
     '</button>';
   }
 
-  /* ─────────── v3: 동창회 모임 보드 ─────────── */
-  function renderGroups() {
-    if (!el.groupList) return;
-    var mine = getUserStock();
-    var myGid = mine && mine.groupId ? mine.groupId : null;
-    if (!state.groups || !state.groups.length) {
-      el.groupList.innerHTML = '<div class="group-empty">아직 모임이 없어요. ‘우리 모임 만들기’로 첫 모임을 만들어 보세요.</div>';
-      return;
-    }
-    var html = state.groups.map(function (g) {
-      var b = groupBoard(g);
-      var isMine = myGid === g.id;
-      var rows = b.members.map(function (s, i) {
-        var rk = i + 1, chg = changePct(s), cls = clsOf(chg), nm = displayName(s);
-        var wc = weekChg(s);
-        var isMvp = b.mvpId === s.id;
-        var badges = '';
-        if (isMvp) badges += '<span class="mvp-badge">MVP</span>';
-        if (s.user) badges += '<span class="badge badge-mine">내 등록</span>';
-        return '<li class="grow' + (rk === 1 ? ' top1' : '') + (s.user ? ' isme' : '') + '" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' 모임 ' + rk + '위, ' + fmt(s.price) + ' 포인트">' +
-          '<span class="grow-rank">' + rk + '</span>' +
-          avatarHtml(s) +
-          '<div class="grow-main"><div class="grow-name"><span class="name">' + esc(nm) + '</span>' + badges + '</div>' +
-            '<div class="grow-sub">모임 ' + rk + '위 · 주간 ' + fmtPct(wc) + '</div></div>' +
-          '<div class="grow-price"><b>' + fmt(s.price) + '<i>P</i></b><span class="' + cls + '">' + arrowOf(cls) + ' ' + fmtPct(chg) + '</span></div>' +
-        '</li>';
-      }).join('');
-      if (!rows) rows = '<li class="group-empty">아직 이 모임에 소속된 종목이 없어요. ‘모임 입장’으로 내 종목을 연결해 보세요.</li>';
-      var mvpHtml = '';
-      if (b.mvpId) {
-        mvpHtml = '<div class="gc-mvp"><span class="crown" aria-hidden="true">👑</span><span>주간 MVP</span><b>' + esc(displayName(findStock(b.mvpId))) + '</b>' +
-          '<span class="' + clsOf(b.mvpWeek) + '">' + arrowOf(clsOf(b.mvpWeek)) + ' ' + fmtPct(b.mvpWeek) + '</span></div>';
-      }
-      return '<article class="group-card' + (isMine ? ' mine' : '') + '" data-group="' + esc(g.id) + '">' +
-        '<div class="gc-head">' +
-          '<span class="gc-emblem" aria-hidden="true">' + esc(firstChar(g.school)) + '</span>' +
-          '<div class="gc-titles"><h3 class="gc-title">' + esc(groupName(g)) + ' <em>(' + esc(birthLabel(g)) + ')</em></h3>' +
-            '<div class="gc-meta"><span class="gc-code">초대 코드 <b>' + esc(g.code) + '</b></span><span>' + esc(schoolMeta(g.schoolType).label) + '</span></div></div>' +
-          (isMine ? '<span class="gc-mine-tag">내 모임 ✓</span>' : '<span class="gc-count">' + b.members.length + '명</span>') +
-        '</div>' +
-        mvpHtml +
-        '<ol class="gc-rank">' + rows + '</ol>' +
-        '<div class="gc-actions">' +
-          '<button class="btn btn-mint" type="button" data-group-card="' + esc(g.id) + '">단톡방 공유 카드</button>' +
-          (isMine
-            ? '<button class="btn btn-ghost" type="button" data-group-leave="' + esc(g.id) + '">모임 나가기</button>'
-            : '<button class="btn btn-ghost" type="button" data-group-join="' + esc(g.id) + '">모임 입장</button>') +
-        '</div>' +
-      '</article>';
-    }).join('');
-    el.groupList.innerHTML = html;
-  }
-
-  function renderList() {
-    var isShop = activeTab === 'shop';
-    var isGroup = activeTab === 'group';
-    el.searchBox.hidden = isShop || isGroup;
-    el.listHead.hidden = isShop || isGroup;
-    if (el.filterChips) el.filterChips.hidden = isShop || isGroup || activeTab !== 'all';
-    if (isShop) {
-      el.portfolioSummary.hidden = true;
-      el.boostBanner.hidden = true;
-      el.stockList.hidden = true;
-      el.emptyState.hidden = true;
-      el.adSlot.hidden = true;
-      el.groupPanel.hidden = true;
-      el.shopPanel.hidden = false;
-      return;
-    }
-    if (isGroup) {
-      el.portfolioSummary.hidden = true;
-      el.boostBanner.hidden = true;
-      el.stockList.hidden = true;
-      el.emptyState.hidden = true;
-      el.adSlot.hidden = true;
-      el.shopPanel.hidden = true;
-      el.groupPanel.hidden = false;
-      renderGroups();
-      return;
-    }
-    el.shopPanel.hidden = true;
-    el.groupPanel.hidden = true;
-    el.adSlot.hidden = false;
-    renderBoostBanner();
-    renderPortfolioSummary();
+  function renderProfileList() {
     var ranks = getRanks();
     var q = searchQuery.trim().toLowerCase();
     var list;
-    if (activeTab === 'rising') {
-      list = state.stocks.filter(function (s) { return changePct(s) > 0.004; })
-        .sort(function (a, b) { return changePct(b) - changePct(a); });
-    } else if (activeTab === 'portfolio') {
-      list = state.stocks.filter(function (s) { return state.holdings[s.id] && state.holdings[s.id].qty > 0; })
-        .sort(function (a, b) {
-          return (state.holdings[b.id].qty * b.price) - (state.holdings[a.id].qty * a.price);
-        });
-    } else if (activeTab === 'all' && newFilter === 'new') {
-      list = state.stocks.filter(function (s) { return s.isNew || s.user; })
-        .sort(function (a, b) { return b.listedAt - a.listedAt; });
-    } else if (activeTab === 'all' && newFilter === 'mine') {
-      list = state.stocks.filter(function (s) { return s.user; })
-        .sort(function (a, b) { return b.price - a.price; });
+    if (rankFilter === 'new') {
+      list = state.profiles.filter(function (p) { return p.isNew || p.user; })
+        .sort(function (a, b) { return b.joinedAt - a.joinedAt; });
+    } else if (rankFilter === 'mine') {
+      list = state.profiles.filter(function (p) { return p.user; }).sort(byScore);
     } else {
-      list = state.stocks.slice().sort(function (a, b) {
-        if (b.price !== a.price) return b.price - a.price;
-        return a.id < b.id ? -1 : 1;
-      });
+      list = state.profiles.slice().sort(byScore);
     }
     if (q) {
-      list = list.filter(function (s) {
-        return (displayName(s) + ' ' + (s.alias || '') + ' ' + (s.realName || '') + ' ' + s.category + ' ' + (s.bio || '')).toLowerCase().indexOf(q) !== -1;
+      list = list.filter(function (p) {
+        return (displayName(p) + ' ' + (p.alias || '') + ' ' + (p.realName || '') + ' ' + p.category + ' ' + (p.bio || '')).toLowerCase().indexOf(q) !== -1;
       });
     }
 
-    var title = TAB_TITLES[activeTab] || '전체 랭킹';
-    if (activeTab === 'all') {
-      if (newFilter === 'new') title = '신규 상장';
-      else if (newFilter === 'mine') title = '내 등록 종목';
-    }
+    var title = rankFilter === 'new' ? '신규 합류' : rankFilter === 'mine' ? '내 프로필' : '전체 랭킹';
     el.listTitle.textContent = title;
     el.listMeta.textContent = q
-      ? '‘' + (searchQuery.trim().length > 12 ? searchQuery.trim().slice(0, 12) + '…' : searchQuery.trim()) + '’ 결과 ' + list.length + '개'
-      : list.length + '개 · 갱신 ' + timeStr(lastUpdate);
+      ? '‘' + (searchQuery.trim().length > 12 ? searchQuery.trim().slice(0, 12) + '…' : searchQuery.trim()) + '’ 결과 ' + list.length + '명'
+      : list.length + '명 · 갱신 ' + timeStr(lastUpdate);
 
     if (list.length) {
       el.emptyState.hidden = true;
-      el.stockList.hidden = false;
-      el.stockList.innerHTML = list.map(function (s) { return rowHtml(s, ranks.get(s.id)); }).join('');
+      el.profileList.hidden = false;
+      el.profileList.innerHTML = list.map(function (p) { return rowHtml(p, ranks.get(p.id)); }).join('');
       return;
     }
 
-    // 빈 상태
-    el.stockList.innerHTML = '';
-    el.stockList.hidden = true;
+    el.profileList.innerHTML = '';
+    el.profileList.hidden = true;
     el.emptyState.hidden = false;
     if (q) {
       el.emptyState.innerHTML = '<span class="e-icon">🔍</span><b>검색 결과가 없어요</b><span>다른 이름이나 분야로 검색해 보세요.</span>' +
         '<button class="btn btn-ghost" type="button" data-action="clear-search">검색어 지우기</button>';
-    } else if (activeTab === 'portfolio') {
-      el.emptyState.innerHTML = '<span class="e-icon">📈</span><b>아직 보유한 종목이 없어요</b><span>마음에 드는 스타를 찾아 첫 응원을 시작해 보세요.<br>100,000 P가 지갑에 준비되어 있어요.</span>' +
-        '<button class="btn btn-gold" type="button" data-action="goto" data-tab="all">전체 랭킹 보기</button>';
-    } else if (activeTab === 'rising') {
-      el.emptyState.innerHTML = '<span class="e-icon">🌙</span><b>지금은 상승 중인 종목이 없어요</b><span>잠시 후 다시 확인해 보거나 전체 랭킹을 둘러보세요.</span>' +
-        '<button class="btn btn-ghost" type="button" data-action="goto" data-tab="all">전체 랭킹 보기</button>';
-    } else if (activeTab === 'all' && newFilter === 'mine') {
-      el.emptyState.innerHTML = '<span class="e-icon">🪪</span><b>아직 내 등록 종목이 없어요</b><span>‘나도 상장하기’로 내 프로필을 상장하고 동창회 모임에 소속시켜 보세요.</span>' +
-        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
-    } else if (activeTab === 'all' && newFilter === 'new') {
-      el.emptyState.innerHTML = '<span class="e-icon">✨</span><b>아직 신규 상장이 없어요</b><span>내 프로필을 직접 상장해서 첫 번째 신규 종목이 되어 보세요.</span>' +
-        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
+    } else if (rankFilter === 'mine') {
+      el.emptyState.innerHTML = '<span class="e-icon">🪪</span><b>아직 내 프로필이 없어요</b><span>‘내 프로필 등록’으로 나를 등록하고 우리 모임 랭킹에 합류해 보세요.</span>' +
+        '<button class="btn btn-gold" type="button" data-action="ipo">내 프로필 등록</button>';
+    } else if (rankFilter === 'new') {
+      el.emptyState.innerHTML = '<span class="e-icon">✨</span><b>아직 신규 합류가 없어요</b><span>내 프로필을 직접 등록해서 첫 번째 신규 동창이 되어 보세요.</span>' +
+        '<button class="btn btn-gold" type="button" data-action="ipo">내 프로필 등록</button>';
     } else {
-      el.emptyState.innerHTML = '<span class="e-icon">⭐</span><b>등록된 종목이 없어요</b><span>첫 번째 종목을 상장해 보세요.</span>' +
-        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
+      el.emptyState.innerHTML = '<span class="e-icon">⭐</span><b>등록된 동창이 없어요</b><span>첫 번째 동창으로 등록해 보세요.</span>' +
+        '<button class="btn btn-gold" type="button" data-action="ipo">내 프로필 등록</button>';
     }
+  }
+
+  /* ─────────── 내 응원 (내가 응원한 친구 · 내 타이틀 투표) ─────────── */
+  function renderMyCheers() {
+    if (!el.myCheersPanel) return;
+    var entries = Object.keys(state.myCheers || {}).map(function (pid) {
+      var p = findProfile(pid);
+      return p ? { p: p, c: state.myCheers[pid] } : null;
+    }).filter(Boolean).sort(function (a, b) { return b.c.at - a.c.at; });
+
+    var listHtml = entries.length ? entries.map(function (e) {
+      var p = e.p, nm = displayName(p);
+      return '<li class="mc-item" data-id="' + p.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' 프로필 보기">' +
+        avatarHtml(p) +
+        '<div class="mc-main">' +
+          '<div class="mc-name"><span class="name">' + esc(nm) + '</span><span class="tag">' + esc(p.category) + '</span></div>' +
+          '<div class="mc-sub">응원 점수 ' + fmt(p.score) + '점 · 이번 주 ' + fmt(weekCountOf(p)) + '응원 · ' + timeAgo(e.c.at) + '</div>' +
+        '</div>' +
+        '<div class="mc-right"><b>' + fmt(e.c.pts) + '<i>P</i></b><span>' + e.c.n + '회</span>' +
+          '<button class="mc-cancel" type="button" data-cheer-cancel="' + p.id + '">응원 취소</button></div>' +
+      '</li>';
+    }).join('') : '<li class="mc-empty">아직 응원한 친구가 없어요. <b>전체 랭킹</b>에서 마음에 드는 동창에게 첫 응원 스티커를 보내 보세요.</li>';
+
+    var voteHtml = TITLES.map(function (t) {
+      var pid = state.titleVotes ? state.titleVotes[t.key] : null;
+      var p = pid ? findProfile(pid) : null;
+      return '<li class="tv-item">' +
+        '<span class="tv-emoji" aria-hidden="true">' + t.emoji + '</span>' +
+        '<div class="tv-main"><div class="tv-title">' + esc(t.name) + '</div><div class="tv-desc">' + esc(t.desc) + '</div></div>' +
+        (p ? '<button class="tv-pick" type="button" data-open="' + p.id + '">' + esc(displayShort(p)) + ' <i>›</i></button>'
+           : '<span class="tv-none">아직 투표 전</span>') +
+      '</li>';
+    }).join('');
+
+    el.myCheersPanel.innerHTML =
+      '<div class="mc-hero">' +
+        '<div class="sheet-kicker">MY CHEERS</div>' +
+        '<h2>내 응원</h2>' +
+        '<p class="mc-desc">내가 보낸 응원 스티커와 추억 타이틀 투표 내역이에요. <b>응원 취소</b>를 누르면 보낸 포인트가 그대로 돌아와요.</p>' +
+        '<div class="mc-stats">' +
+          '<div class="mc-stat"><span>응원한 친구</span><b>' + entries.length + '명</b></div>' +
+          '<div class="mc-stat"><span>응원 중 포인트</span><b>' + fmt(myCheerTotal()) + ' P</b></div>' +
+          '<div class="mc-stat"><span>보낸 스티커</span><b>' + fmt(myCheerCount()) + '개</b></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="shop-section-title">응원한 친구 <small>' + entries.length + '명</small></div>' +
+      '<ul class="mc-list">' + listHtml + '</ul>' +
+      '<div class="shop-section-title">내가 남긴 타이틀 투표 <small>타이틀별 1표 · 변경 가능</small></div>' +
+      '<ul class="tv-list">' + voteHtml + '</ul>';
+  }
+
+  /* ─────────── 동창회 모임 보드 (첫 화면) ─────────── */
+  function renderGroups() {
+    if (!el.groupList) return;
+    var mine = getUserProfile();
+    var myGid = mine && mine.groupId ? mine.groupId : null;
+    if (el.groupCount) el.groupCount.textContent = '모임 ' + state.groups.length + '개';
+    if (!state.groups || !state.groups.length) {
+      el.groupPick.innerHTML = '';
+      el.groupList.innerHTML = '<div class="group-empty">아직 모임이 없어요. ‘우리 모임 만들기’로 첫 모임을 만들어 보세요.</div>';
+      return;
+    }
+    var active = activeGroupId && findGroupById(activeGroupId) ? activeGroupId
+      : (myGid && findGroupById(myGid) ? myGid : state.groups[0].id);
+    activeGroupId = active;
+
+    el.groupPick.innerHTML = state.groups.map(function (g) {
+      var on = g.id === active, isMine = myGid === g.id;
+      return '<button class="gpick' + (on ? ' active' : '') + (isMine ? ' mine' : '') + '" type="button" data-pick-group="' + esc(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<b>' + esc(groupShort(g)) + '</b>' +
+        '<small>' + (isMine ? '내 모임 · ' : '') + groupMembers(g.id).length + '명</small>' +
+      '</button>';
+    }).join('');
+
+    var g = findGroupById(active);
+    if (!g) { el.groupList.innerHTML = ''; return; }
+    var board = groupBoard(g);
+    var ranks = getRanks();
+    var isMine = myGid === g.id;
+    var memIds = board.members.map(function (p) { return p.id; });
+
+    // 추억 타이틀 4종 1위 하이라이트 (이 모임 기준)
+    var titleTiles = TITLES.map(function (t) {
+      var l = titleLeader(t.key, memIds);
+      var lp = l ? findProfile(l.id) : null;
+      var has = !!(lp && l.count > 0);
+      return '<div class="th-tile' + (has ? '' : ' empty') + '"' + (has ? ' role="button" tabindex="0" data-open="' + lp.id + '" aria-label="' + esc(t.name) + ' 1위 ' + esc(displayShort(lp)) + ' 프로필 보기"' : '') + '>' +
+        '<span class="th-emoji" aria-hidden="true">' + t.emoji + '</span>' +
+        '<span class="th-name">' + esc(t.name) + '</span>' +
+        '<span class="th-leader">' + (has ? esc(displayShort(lp)) : '아직 투표 전') + '</span>' +
+        '<span class="th-count">' + (has ? fmt(l.count) + '표' : '—') + '</span>' +
+      '</div>';
+    }).join('');
+
+    var rows = board.members.map(function (p, i) {
+      var rk = i + 1;
+      var tr = rankTrend(p, ranks.get(p.id) || rk + 99);
+      var nm = displayName(p);
+      var isMvp = board.mvpId === p.id && board.mvpCount > 0;
+      var badges = '';
+      if (isMvp) badges += '<span class="mvp-badge">MVP</span>';
+      if (p.user) badges += '<span class="badge badge-mine">내 프로필</span>';
+      var eb = equippedBadge(p);
+      if (eb) badges += '<span class="badge badge-eq b-' + eb.key + '">' + esc(eb.name) + '</span>';
+      if (p.user && boostActive()) badges += '<span class="badge badge-boost">상단 노출</span>';
+      return '<li class="grow' + (rk === 1 ? ' top1' : '') + (p.user ? ' isme' : '') + '" data-id="' + p.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' 모임 ' + rk + '위, 응원 점수 ' + fmt(p.score) + '점">' +
+        '<span class="grow-rank">' + rk + '</span>' +
+        avatarHtml(p) +
+        '<div class="grow-main"><div class="grow-name"><span class="name">' + esc(nm) + '</span>' + badges + '</div>' +
+          '<div class="grow-sub">모임 ' + rk + '위 · 이번 주 ' + fmt(weekCountOf(p)) + '응원</div></div>' +
+        '<div class="grow-price"><b>' + fmt(p.score) + '<i>점</i></b><span class="' + tr.dir + '">' + tr.txt + '</span></div>' +
+      '</li>';
+    }).join('');
+    if (!rows) rows = '<li class="group-empty">아직 이 모임에 소속된 동창이 없어요. ‘모임 입장’으로 내 프로필을 연결해 보세요.</li>';
+
+    var mvpHtml = '';
+    if (board.mvpId && board.mvpCount > 0) {
+      var mvp = findProfile(board.mvpId);
+      mvpHtml = '<div class="gc-mvp"><span class="crown" aria-hidden="true">👑</span><span>주간 MVP</span><b>' + esc(displayName(mvp)) + '</b>' +
+        '<span class="gc-mvp-week">이번 주 ' + fmt(board.mvpCount) + '응원</span></div>';
+    }
+
+    el.groupList.innerHTML = '<article class="group-card' + (isMine ? ' mine' : '') + '" data-group="' + esc(g.id) + '">' +
+      '<div class="gc-head">' +
+        '<span class="gc-emblem" aria-hidden="true">' + esc(firstChar(g.school)) + '</span>' +
+        '<div class="gc-titles"><h3 class="gc-title">' + esc(groupName(g)) + ' <em>(' + esc(birthLabel(g)) + ')</em></h3>' +
+          '<div class="gc-meta"><span class="gc-code">초대 코드 <b>' + esc(g.code) + '</b></span><span>' + esc(schoolMeta(g.schoolType).label) + '</span></div></div>' +
+        (isMine ? '<span class="gc-mine-tag">내 모임 ✓</span>' : '<span class="gc-count">' + board.members.length + '명</span>') +
+      '</div>' +
+      mvpHtml +
+      '<div class="gc-sub-title"><span>추억 타이틀 4종 1위</span><small>우리 모임 기준 · 타이틀을 눌러 1위 프로필 보기</small></div>' +
+      '<div class="title-highlight" id="groupTitles">' + titleTiles + '</div>' +
+      '<div class="gc-sub-title"><span>모임 랭킹</span><small>응원 점수 순 · ' + board.members.length + '명</small></div>' +
+      '<ol class="gc-rank">' + rows + '</ol>' +
+      '<div class="gc-actions">' +
+        '<button class="btn btn-mint" type="button" data-group-card="' + esc(g.id) + '">단톡방 공유 카드</button>' +
+        (isMine
+          ? '<button class="btn btn-ghost" type="button" data-group-leave="' + esc(g.id) + '">모임 나가기</button>'
+          : '<button class="btn btn-ghost" type="button" data-group-join="' + esc(g.id) + '">모임 입장</button>') +
+      '</div>' +
+    '</article>';
   }
 
   /* ─────────── 포인트 상점 ─────────── */
@@ -1207,14 +1240,13 @@
     var sh = getShop();
     var priceHtml = '', btn = '';
     if (it.type === 'boost') {
-      var active = st.active;
-      if (active) {
+      if (st.active) {
         priceHtml = '<span class="si-status">사용 중 · 남은 <span class="boost-clock" data-until="' + sh.boostUntil + '">' + fmtRemain(sh.boostUntil - Date.now()) + '</span></span>';
-        btn = '<button class="si-btn unequip" type="button" data-shop-action="boost-stop" data-id="' + it.id + '">부스트 해제</button>';
-      } else if (!getUserStock()) {
+        btn = '<button class="si-btn unequip" type="button" data-shop-action="boost-stop" data-id="' + it.id + '">노출 해제</button>';
+      } else if (!getUserProfile()) {
         priceHtml = '<span class="si-price">' + fmt(it.price) + ' P</span>';
-        btn = '<button class="si-btn buy" type="button" data-shop-action="buy" data-id="' + it.id + '">내 종목 등록 후 구매</button>';
-      } else if (state.cash < it.price) {
+        btn = '<button class="si-btn buy" type="button" data-shop-action="buy" data-id="' + it.id + '">내 프로필 등록 후 구매</button>';
+      } else if (state.points < it.price) {
         priceHtml = '<span class="si-price">' + fmt(it.price) + ' P</span>';
         btn = '<button class="si-btn buy" type="button" disabled>포인트 부족</button>';
       } else {
@@ -1226,7 +1258,7 @@
       var on = sh[it.type] === it.id;
       if (!owned) {
         priceHtml = '<span class="si-price">' + fmt(it.price) + ' P</span>';
-        btn = state.cash >= it.price
+        btn = state.points >= it.price
           ? '<button class="si-btn buy" type="button" data-shop-action="buy" data-id="' + it.id + '">구매</button>'
           : '<button class="si-btn buy" type="button" disabled>포인트 부족</button>';
       } else if (on) {
@@ -1252,7 +1284,7 @@
 
   function renderShopPreview() {
     var sh = getShop();
-    var mine = getUserStock();
+    var mine = getUserProfile();
     var frame = sh.frame && ITEM_MAP[sh.frame] && ITEM_MAP[sh.frame].type === 'frame' ? ITEM_MAP[sh.frame] : null;
     var badge = sh.badge && ITEM_MAP[sh.badge] && ITEM_MAP[sh.badge].type === 'badge' ? ITEM_MAP[sh.badge] : null;
     var nm = mine ? displayName(mine) : '';
@@ -1260,21 +1292,21 @@
     var chips = '';
     if (frame) chips += '<span class="chip-eq badge-eq f-' + frame.key + '">프레임 · ' + esc(frame.name) + '</span>';
     if (badge) chips += '<span class="chip-eq badge-eq b-' + badge.key + '">' + esc(badge.name) + '</span>';
-    if (boostActive()) chips += '<span class="chip-eq badge-boost">부스트 24H</span>';
+    if (boostActive()) chips += '<span class="chip-eq badge-boost">상단 노출 24H</span>';
     if (!chips) chips = '<span class="sp-chips-empty">장착한 아이템이 없어요</span>';
     el.shopPreview.innerHTML =
       '<span class="avatar xl' + (frame ? ' frame-' + frame.key : '') + '" style="' + bg + '" aria-hidden="true">' + esc(mine ? firstChar(nm) : '나') + '</span>' +
       '<div class="sp-info">' +
         '<div class="sp-label">내 프로필 미리보기</div>' +
-        '<div class="sp-name">' + esc(mine ? nm : '아직 상장 전') + '</div>' +
+        '<div class="sp-name">' + esc(mine ? nm : '아직 등록 전') + '</div>' +
         '<div class="sp-chips">' + chips + '</div>' +
-        '<div class="sp-note">' + (mine ? '내 등록 종목(목록 아바타 · 상세 시트 · 상장 카드)에 바로 반영돼요.' : '‘나도 상장하기’로 상장하면 프레임·뱃지가 내 종목에 바로 반영돼요.') + '</div>' +
+        '<div class="sp-note">' + (mine ? '내 프로필(목록 아바타 · 상세 시트 · 공유 카드)에 바로 반영돼요.' : '‘내 프로필 등록’으로 등록하면 프레임·뱃지가 내 프로필에 바로 반영돼요.') + '</div>' +
       '</div>';
   }
 
   function renderShop() {
     if (!el.shopPanel) return;
-    el.shopBalance.textContent = fmtP(state.cash);
+    el.shopBalance.textContent = fmtP(state.points);
     renderShopPreview();
     var frames = [], badges = [], boosts = [];
     SHOP_ITEMS.forEach(function (it) {
@@ -1292,20 +1324,20 @@
     if (!it) return;
     var sh = getShop();
     if (it.type === 'boost') {
-      if (!getUserStock()) { showToast('먼저 ‘나도 상장하기’로 내 종목을 등록해 주세요', 'warn'); return; }
-      if (state.cash < it.price) { showToast('포인트가 부족해요 · ' + fmtP(it.price - state.cash) + ' 더 필요해요', 'warn'); return; }
-      state.cash -= it.price;
+      if (!getUserProfile()) { showToast('먼저 ‘내 프로필 등록’으로 내 프로필을 만들어 주세요', 'warn'); return; }
+      if (state.points < it.price) { showToast('포인트가 부족해요 · ' + fmtP(it.price - state.points) + ' 더 필요해요', 'warn'); return; }
+      state.points -= it.price;
       sh.spent += it.price;
       sh.boostUntil = Date.now() + BOOST_MS;
       lastUpdate = Date.now();
       saveState();
       renderAll();
-      showToast('상단 부스트 시작! 24시간 동안 랭킹 상단에 노출돼요');
+      showToast('24h 상단 노출 시작! 24시간 동안 랭킹 상단에 노출돼요');
       return;
     }
     if (sh.owned[id]) { equipItem(id); return; }
-    if (state.cash < it.price) { showToast('포인트가 부족해요 · ' + fmtP(it.price - state.cash) + ' 더 필요해요', 'warn'); return; }
-    state.cash -= it.price;
+    if (state.points < it.price) { showToast('포인트가 부족해요 · ' + fmtP(it.price - state.points) + ' 더 필요해요', 'warn'); return; }
+    state.points -= it.price;
     sh.spent += it.price;
     sh.owned[id] = true;
     sh[it.type] = id;   // 구매 즉시 장착
@@ -1340,173 +1372,126 @@
     sh.boostUntil = 0;
     saveState();
     renderAll();
-    showToast('상단 부스트를 해제했어요', 'warn');
+    showToast('상단 노출을 해제했어요', 'warn');
   }
 
-  /* ─────────── 종목 상세 ─────────── */
+  /* ─────────── 프로필 상세 ─────────── */
   function openDetail(id) {
-    var s = findStock(id);
-    if (!s) return;
-    detail = { id: id, period: 'd1', side: 'buy', qty: 1 };
-    fillDetailStatic(s);
+    var p = findProfile(id);
+    if (!p) return;
+    detail = { id: id };
+    ensureWeekBars(p);
+    fillDetailStatic(p);
     updateDetailLive();
     renderComments(id);
     if (el.cmtAuthor) el.cmtAuthor.value = defaultCmtAuthor();
     if (el.cmtErr) el.cmtErr.hidden = true;
     if (el.cmtInput) { el.cmtInput.value = ''; el.cmtLen.textContent = '0'; }
     openModal('detailModal');
-    recordView(id);
     if (cooldownRemain(id) > 0) ensureCooldownTimer();
   }
 
-  function fillDetailStatic(s) {
-    var rank = getRanks().get(s.id) || 0;
-    var nm = displayName(s);
+  function fillDetailStatic(p) {
+    var rank = getRanks().get(p.id) || 0;
+    var nm = displayName(p);
     el.dAvatar.textContent = firstChar(nm);
     el.dAvatar.setAttribute('style', avatarStyle(nm));
     el.dName.textContent = nm;
-    el.dCat.textContent = s.category;
-    el.dBio.textContent = s.bio || '한줄 소개가 아직 없어요.';
-    var chips = s.user
-      ? '<span class="chip chip-mine">내가 등록</span>'
-      : '<span class="chip chip-v">가상 인물</span>';
-    if (s.isNew) chips += '<span class="chip chip-new">신규 상장</span>';
-    var listed = (s.isNew && Date.now() - s.listedAt < 86400 * 1000) ? '오늘 상장' : fmtDate(s.listedAt) + ' 상장';
-    chips += '<span class="chip chip-date">' + listed + '</span>';
-    el.dMeta.innerHTML = chips + '<span class="d-meta-txt">전체 ' + rank + '위 · 1,000만 명 중 상위 ' + topPct(rank) + '%</span>';
-    el.btnDelist.hidden = !s.user;
-    el.btnEditProfile.hidden = !s.user;
-    el.btnCheerGift.hidden = !!s.user;
-    el.btnShare.textContent = s.user ? '내 종목 링크 복사' : '링크 공유';
-    el.qtyInput.value = '1';
-    el.periodTabs.querySelectorAll('.ptab').forEach(function (b) {
-      var on = b.dataset.period === detail.period;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    el.sideTabs.querySelectorAll('.side-tab').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.side === detail.side);
-    });
-    hideChartTip();
+    el.dCat.textContent = p.category;
+    el.dBio.textContent = p.bio || '한줄 소개가 아직 없어요.';
+    var chips = p.user
+      ? '<span class="chip chip-mine">내 프로필</span>'
+      : '<span class="chip chip-v">가상 동창</span>';
+    if (p.isNew) chips += '<span class="chip chip-new">신규 합류</span>';
+    var joined = (p.isNew && Date.now() - p.joinedAt < 86400 * 1000) ? '오늘 합류' : fmtDate(p.joinedAt) + ' 합류';
+    chips += '<span class="chip chip-date">' + joined + '</span>';
+    var g = p.groupId ? findGroupById(p.groupId) : null;
+    el.dMeta.innerHTML = chips + '<span class="d-meta-txt">전체 ' + rank + '위' + (g ? ' · ' + esc(groupName(g)) : '') + '</span>';
+    el.btnDelist.hidden = !p.user;
+    el.btnEditProfile.hidden = !p.user;
+    el.btnShare.textContent = p.user ? '내 프로필 링크 복사' : '링크 공유';
+    el.cmtAuthor.value = defaultCmtAuthor();
     var sc = document.querySelector('.detail-scroll');
     if (sc) sc.scrollTop = 0;
   }
 
   function updateDetailLive() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) { closeModal('detailModal'); return; }
-    var chg = changePct(s), cls = clsOf(chg);
-    var f = equippedFrame(s);
+    var p = findProfile(detail.id);
+    if (!p) { closeModal('detailModal'); return; }
+    var rank = getRanks().get(p.id) || 0;
+    var f = equippedFrame(p);
     el.dAvatar.className = 'avatar lg' + (f ? ' frame-' + f.key : '');
-    el.dBadges.innerHTML = equipChipsHtml(s);
-    el.dPrice.innerHTML = fmt(s.price) + '<i>P</i>';
-    el.dChg.className = 'd-chg ' + cls;
-    el.dChg.textContent = '전일 대비 ' + arrowOf(cls) + ' ' + fmt(Math.abs(s.price - s.prevClose)) + ' P (' + fmtPct(chg) + ')';
-    var h = state.holdings[s.id];
-    if (h && h.qty > 0) {
-      var val = h.qty * s.price, cost = h.qty * h.avg, pl = val - cost, pp = cost > 0 ? (pl / cost) * 100 : 0;
-      el.dHold.innerHTML = '보유 <b>' + fmt(h.qty) + '주</b> · 평가 <b>' + fmt(val) + ' P</b><br>평단 ' + fmt(h.avg) + ' P · <span class="' + clsOf(pl) + '">' + (pl >= 0 ? '+' : '') + fmt(pl) + ' P (' + fmtPct(pp) + ')</span>';
-    } else {
-      el.dHold.innerHTML = '보유 <b>0주</b><br>아직 응원하지 않은 종목';
-    }
-    drawChart(s);
-    updateTradeUI(s);
+    el.dAvatar.setAttribute('style', avatarStyle(displayName(p)));
+    el.dBadges.innerHTML = equipChipsHtml(p);
+    el.dPrice.innerHTML = fmt(p.score) + '<i>점</i>';
+    el.dChg.className = 'd-chg flat';
+    el.dChg.textContent = '이번 주 응원 ' + fmt(weekCountOf(p)) + ' · 인기 순위 ' + rank + '위';
+    var c = myCheer(p.id);
+    el.dHold.innerHTML = c
+      ? ('내 응원 <b>' + fmt(c.pts) + ' P</b> · <b>' + c.n + '회</b><br>응원 취소 시 그대로 돌아와요')
+      : '내 응원 <b>0 P</b><br>아직 응원하지 않은 동창';
+    renderTitleGrid(p);
+    renderAcquire(p);
+    renderWeekBars(p);
+    updateCheerUI(p);
   }
 
-  function drawChart(s) {
-    if (!detail) return;
-    var period = detail.period;
-    var arr = s.hist[period];
-    var W = 340, H = 160, pT = 14, pB = 14;
-    var min = Infinity, max = -Infinity, i;
-    for (i = 0; i < arr.length; i++) { if (arr[i] < min) min = arr[i]; if (arr[i] > max) max = arr[i]; }
-    if (max - min < Math.max(2, max * 0.004)) {
-      var pp = Math.max(2, max * 0.012); min -= pp; max += pp;
-    } else {
-      var pad = (max - min) * 0.09; min -= pad; max += pad;
-    }
-    var X = function (k) { return arr.length > 1 ? (k / (arr.length - 1)) * W : 0; };
-    var Y = function (v) { return pT + (1 - (v - min) / (max - min)) * (H - pT - pB); };
-
-    var d = 'M' + X(0).toFixed(1) + ' ' + Y(arr[0]).toFixed(1);
-    for (i = 1; i < arr.length; i++) d += ' L' + X(i).toFixed(1) + ' ' + Y(arr[i]).toFixed(1);
-    var area = d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z';
-
-    var first = arr[0], last = arr[arr.length - 1];
-    var dir = last > first ? 'up' : last < first ? 'down' : 'flat';
-    var pal = palette();
-    var color = dir === 'up' ? pal.up : dir === 'down' ? pal.down : pal.flat;
-
-    var extra = '';
-    if (period === 'd1' && s.prevClose) {
-      var yb = Y(s.prevClose);
-      if (yb > pT - 2 && yb < H - pB + 2) {
-        extra += '<line x1="0" x2="' + W + '" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="' + pal.flat + '" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>';
-      }
-    }
-    var lastX = X(arr.length - 1), lastY = Y(last);
-    el.dChart.style.color = color;
-    el.dChart.innerHTML =
-      '<defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0" stop-color="' + color + '" stop-opacity=".32"/>' +
-        '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/>' +
-      '</linearGradient></defs>' +
-      extra +
-      '<path d="' + area + '" fill="url(#chartFill)"/>' +
-      '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
-      '<circle cx="' + lastX.toFixed(1) + '" cy="' + lastY.toFixed(1) + '" r="3.4" fill="' + color + '" stroke="' + pal.dotStroke + '" stroke-width="2.2" vector-effect="non-scaling-stroke"/>';
-
-    chartGeom = { arr: arr, min: min, max: max, W: W, H: H, pT: pT, pB: pB, color: color, period: period };
-
-    el.axL.textContent = period === 'd1' ? '24시간 전' : period === 'w1' ? '7일 전' : '30일 전';
-    el.axM.textContent = period === 'd1' ? '12시간 전' : period === 'w1' ? '3일 전' : '15일 전';
-    el.axR.textContent = '지금';
-    hideChartTip();
+  function renderTitleGrid(p) {
+    if (!el.titleGrid) return;
+    el.titleGrid.innerHTML = TITLES.map(function (t) {
+      var cnt = titleCountOf(p.id, t.key);
+      var gl = titleLeader(t.key);
+      var mine = !state.titleVotes ? false : state.titleVotes[t.key] === p.id;
+      var leaderTxt = (gl && gl.count > 0) ? ('전체 1위 ' + esc(displayShort(findProfile(gl.id))) + ' · ' + fmt(gl.count) + '표') : '아직 1위 없음';
+      return '<button class="title-tile' + (mine ? ' voted' : '') + '" type="button" data-vote-title="' + t.key + '" aria-pressed="' + (mine ? 'true' : 'false') + '" aria-label="' + esc(t.name) + ' ' + (mine ? '투표 취소' : '1표 주기') + '">' +
+        '<span class="tt-top"><span class="tt-emoji" aria-hidden="true">' + t.emoji + '</span><span class="tt-name">' + esc(t.name) + '</span></span>' +
+        '<span class="tt-desc">' + esc(t.desc) + '</span>' +
+        '<span class="tt-leader">' + leaderTxt + '</span>' +
+        '<span class="tt-foot"><span class="tt-count">이 프로필 ' + fmt(cnt) + '표</span><span class="tt-vote">' + (mine ? '✓ 내 1표' : '1표 주기') + '</span></span>' +
+      '</button>';
+    }).join('');
   }
 
-  function timeLabel(i, n, period) {
-    var back = n - 1 - i;
-    if (back === 0) return '지금';
-    if (period === 'd1') {
-      var hrs = back * (24 / (n - 1));
-      return hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + '분 전' : Math.round(hrs) + '시간 전';
+  function renderAcquire(p) {
+    if (!el.acquireGrid) return;
+    var cnt = 0;
+    el.acquireGrid.innerHTML = TITLES.map(function (t) {
+      var l = titleLeader(t.key);
+      var on = !!(l && l.id === p.id && l.count > 0);
+      if (on) cnt++;
+      return '<div class="aq-tile' + (on ? ' on' : '') + '">' +
+        '<span class="aq-emoji" aria-hidden="true">' + t.emoji + '</span>' +
+        '<span class="aq-name">' + esc(t.name) + '</span>' +
+        '<span class="aq-state">' + (on ? '획득 ✓' : '미획득') + '</span>' +
+      '</div>';
+    }).join('');
+    el.acquireSub.textContent = cnt > 0 ? ('1위 타이틀 ' + cnt + '개 보유') : '아직 1위 타이틀 없음';
+  }
+
+  function renderWeekBars(p) {
+    if (!el.weekBars) return;
+    ensureWeekBars(p);
+    var bars = p.weekBars;
+    var max = 1;
+    for (var k = 0; k < 7; k++) if (bars[k] > max) max = bars[k];
+    var WDAY = ['일', '월', '화', '수', '목', '금', '토'];
+    var now = new Date();
+    var html = '';
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+      var h = Math.round(bars[i] / max * 100);
+      html += '<div class="wb-col' + (i === 6 ? ' today' : '') + (bars[i] === 0 ? ' zero' : '') + '" aria-label="' + WDAY[d.getDay()] + '요일 ' + bars[i] + '응원">' +
+        '<span class="wb-num">' + fmt(bars[i]) + '</span>' +
+        '<div class="wb-track"><i style="height:' + Math.max(5, h) + '%"></i></div>' +
+        '<span class="wb-day">' + WDAY[d.getDay()] + '</span>' +
+      '</div>';
     }
-    if (period === 'w1') {
-      var days = back * (7 / (n - 1));
-      return days < 1 ? '오늘' : Math.round(days) + '일 전';
-    }
-    var d = back * (30 / (n - 1));
-    return d < 1 ? '오늘' : Math.round(d) + '일 전';
+    el.weekBars.innerHTML = html;
+    el.weekSub.textContent = '이번 주 ' + fmt(weekCountOf(p)) + '응원 · 최근 7일';
   }
 
-  function showChartPoint(clientX) {
-    if (!chartGeom || !detail) return;
-    var rect = el.chartStage.getBoundingClientRect();
-    if (!rect.width) return;
-    var g = chartGeom, arr = g.arr, n = arr.length;
-    var fx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    var i = Math.min(n - 1, Math.max(0, Math.round(fx * (n - 1))));
-    var xPct = (i / (n - 1)) * 100;
-    var yPct = (g.pT + (1 - (arr[i] - g.min) / (g.max - g.min)) * (g.H - g.pT - g.pB)) / g.H * 100;
-    el.chartCross.style.left = xPct + '%';
-    el.chartCross.style.opacity = '1';
-    el.chartDot.style.left = xPct + '%';
-    el.chartDot.style.top = yPct + '%';
-    el.chartDot.style.background = g.color;
-    el.chartDot.style.opacity = '1';
-    el.chartTip.innerHTML = '<b>' + fmt(arr[i]) + ' P</b><span>' + timeLabel(i, n, g.period) + '</span>';
-    el.chartTip.style.left = Math.min(85, Math.max(15, xPct)) + '%';
-    el.chartTip.style.opacity = '1';
-  }
-
-  function hideChartTip() {
-    if (el.chartCross) el.chartCross.style.opacity = '0';
-    if (el.chartDot) el.chartDot.style.opacity = '0';
-    if (el.chartTip) el.chartTip.style.opacity = '0';
-  }
-
-  /* ─────────── 거래 ─────────── */
+  /* ─────────── 응원 / 응원 취소 ─────────── */
   function cooldownRemain(id) {
     if (!state.cooldowns || typeof state.cooldowns !== 'object') state.cooldowns = {};
     var until = Number(state.cooldowns[id]) || 0;
@@ -1519,154 +1504,95 @@
     if (cooldownTimer) return;
     cooldownTimer = setInterval(function () {
       if (!detail) { stopCooldownTimer(); return; }
-      var s = findStock(detail.id);
-      if (!s) { stopCooldownTimer(); return; }
-      var cd = cooldownRemain(s.id);
-      updateTradeUI(s);
-      if (cd <= 0) stopCooldownTimer();
+      var p = findProfile(detail.id);
+      if (!p) { stopCooldownTimer(); return; }
+      updateCheerUI(p);
+      if (cooldownRemain(detail.id) <= 0) stopCooldownTimer();
     }, 100);
   }
 
-  function updateTradeUI(s) {
-    if (!detail) return;
-    var side = detail.side, qty = detail.qty, amount = s.price * qty;
-    el.sideTabs.querySelectorAll('.side-tab').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.side === side);
-    });
-    var h = state.holdings[s.id];
-    var held = h ? h.qty : 0;
-    var cd = cooldownRemain(s.id);
-    var msg = '';
-    if (side === 'buy') {
-      var newAvg = (held > 0 && h) ? (h.avg * held + amount) / (held + qty) : s.price;
-      el.estAmountLabel.textContent = '주문 금액';
-      el.estAmountVal.textContent = fmtP(amount);
-      el.estAvailLabel.textContent = '보유 현금';
-      el.estAvailVal.textContent = fmtP(state.cash);
-      el.estAfterLabel.textContent = '체결 후 보유';
-      el.estAfterVal.textContent = qty > 0 ? fmt(held + qty) + '주 · 평단 ' + fmt(newAvg) + ' P' : fmt(held) + '주';
-      if (qty < 1) msg = '수량을 1주 이상 입력해 주세요.';
-      else if (s.user && held >= OWN_STOCK_BUY_CAP) msg = '내 등록 종목은 공정한 랭킹을 위해 총 ' + OWN_STOCK_BUY_CAP + '주까지만 응원 매수할 수 있어요.';
-      else if (s.user && held + qty > OWN_STOCK_BUY_CAP) msg = '자기 종목 매수 상한(총 ' + OWN_STOCK_BUY_CAP + '주) · 지금은 최대 ' + fmt(OWN_STOCK_BUY_CAP - held) + '주까지 응원할 수 있어요.';
-      else if (amount > state.cash) {
-        var maxBuy = Math.floor(state.cash / s.price);
-        msg = maxBuy >= 1
-          ? '현금이 부족해요. 최대 ' + fmt(maxBuy) + '주까지 응원할 수 있어요.'
-          : '현금이 부족해요. 이 종목은 1주에 ' + fmtP(s.price) + '예요.';
-      }
-      el.tradeBtn.className = 'btn trade-btn buy';
-      el.tradeBtn.textContent = qty > 0 ? '응원 매수 · ' + fmtP(amount) : '응원 매수';
-      var rate = Math.min(0.035, 0.0015 * qty);
-      el.impactText.textContent = qty > 0 ? '체결 시 이 종목 시세가 약 +' + (rate * 100).toFixed(2) + '% 움직여요.' + (s.user ? ' · 내 종목 매수 ' + fmt(held) + '/' + OWN_STOCK_BUY_CAP + '주' : '') : '';
-    } else {
-      el.estAmountLabel.textContent = '회수 금액';
-      el.estAmountVal.textContent = fmtP(amount);
-      el.estAvailLabel.textContent = '보유 수량';
-      el.estAvailVal.textContent = fmt(held) + '주';
-      el.estAfterLabel.textContent = '체결 후 보유';
-      el.estAfterVal.textContent = fmt(Math.max(0, held - qty)) + '주';
-      if (held < 1) msg = '보유 중인 주식이 없어 회수할 수 없어요.';
-      else if (qty < 1) msg = '수량을 1주 이상 입력해 주세요.';
-      else if (qty > held) msg = '보유 수량이 부족해요. 최대 ' + fmt(held) + '주까지 회수할 수 있어요.';
-      el.tradeBtn.className = 'btn trade-btn sell';
-      el.tradeBtn.textContent = qty > 0 ? '회수하기 · ' + fmtP(amount) : '회수하기';
-      var rate2 = Math.min(0.03, 0.0012 * qty);
-      el.impactText.textContent = qty > 0 ? '체결 시 이 종목 시세가 약 −' + (rate2 * 100).toFixed(2) + '% 움직여요.' : '';
-    }
+  function updateCheerUI(p) {
+    if (!detail || !el.btnCheer10) return;
+    var c = myCheer(p.id);
+    var myN = c ? c.n : 0;
+    var cd = cooldownRemain(p.id);
+    var selfCap = p.user && myN >= OWN_CHEER_CAP;
+    el.myCheerInfo.textContent = c ? ('내 응원 ' + fmt(c.pts) + ' P · ' + c.n + '회') : '내 응원 0 P';
+    el.btnCheer10.disabled = cd > 0 || selfCap || state.points < 10;
+    el.btnCheer100.disabled = cd > 0 || selfCap || state.points < 100;
+    el.btnCheerCancel.disabled = cd > 0 || !c;
     if (cd > 0) {
-      var secTxt = (cd / 1000).toFixed(1);
-      el.tradeBtn.textContent = '거래 쿨다운 · ' + secTxt + '초';
-      el.tradeMsg.textContent = '동일 종목 연속 거래 방지 쿨다운 · ' + secTxt + '초 후 다시 거래할 수 있어요.';
-      el.tradeMsg.classList.add('cool');
-      el.tradeBtn.disabled = true;
+      el.cheerMsg.className = 'trade-msg cool';
+      el.cheerMsg.textContent = '연속 응원 쿨다운 · ' + (cd / 1000).toFixed(1) + '초 후 다시 응원할 수 있어요.';
       return;
     }
-    el.tradeMsg.classList.remove('cool');
-    el.tradeMsg.textContent = msg;
-    el.tradeBtn.disabled = !!msg;
+    var msg = '';
+    if (selfCap) msg = '내 프로필은 공정한 랭킹을 위해 셀프 응원을 총 ' + OWN_CHEER_CAP + '회까지만 보낼 수 있어요. (' + myN + '/' + OWN_CHEER_CAP + '회)';
+    else if (state.points < 10) msg = '응원 포인트가 부족해요. 출석 체크와 오늘의 미션으로 포인트를 받아 보세요.';
+    else if (p.user) msg = '내 프로필 셀프 응원 ' + myN + ' / ' + OWN_CHEER_CAP + '회 · 셀프 응원은 랭킹 공정을 위해 제한돼요.';
+    el.cheerMsg.className = 'trade-msg';
+    el.cheerMsg.textContent = msg;
   }
 
-  function setQty(q) {
-    if (!detail) return;
-    q = Math.max(0, Math.min(99999, Math.floor(Number(q) || 0)));
-    detail.qty = q;
-    el.qtyInput.value = String(q);
-    var s = findStock(detail.id);
-    if (s) updateTradeUI(s);
-  }
-
-  function setStockPrice(s, price) {
-    s.price = Math.max(100, Math.round(price));
-    s.hist.d1.push(s.price);
-    while (s.hist.d1.length > D1_LEN) s.hist.d1.shift();
-    s.hist.w1[s.hist.w1.length - 1] = s.price;
-    s.hist.m1[s.hist.m1.length - 1] = s.price;
-    s.updatedAt = Date.now();
-  }
-
-  function applyImpact(s, dir, qty) {
-    var rate = dir > 0 ? Math.min(0.035, 0.0015 * qty) : Math.min(0.03, 0.0012 * qty);
-    var np = Math.round(s.price * (1 + dir * rate));
-    if (np === s.price) np = s.price + (dir > 0 ? 1 : -1);
-    setStockPrice(s, np);
-  }
-
-  function pushTrade(side, s, qty, fill, amount) {
-    state.trades.push({ t: Date.now(), side: side, id: s.id, name: s.name, qty: qty, price: fill, amount: amount });
-    if (state.trades.length > 200) state.trades = state.trades.slice(-200);
-  }
-
-  function executeTrade() {
-    if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) return;
-    var side = detail.side, qty = Math.floor(detail.qty);
-    if (!(qty >= 1)) return;
-    if (cooldownRemain(s.id) > 0) { updateTradeUI(s); return; }
-    var fill = s.price, amount = fill * qty;
-    var missionHit = false;
-    if (side === 'buy') {
-      if (s.user) {
-        var ownedQty = state.holdings[s.id] ? state.holdings[s.id].qty : 0;
-        if (ownedQty >= OWN_STOCK_BUY_CAP || ownedQty + qty > OWN_STOCK_BUY_CAP) { updateTradeUI(s); return; }
-      }
-      if (amount > state.cash) { updateTradeUI(s); return; }
-      state.cash -= amount;
-      var h = state.holdings[s.id] || { qty: 0, avg: 0 };
-      h.avg = (h.avg * h.qty + amount) / (h.qty + qty);
-      h.qty += qty;
-      state.holdings[s.id] = h;
-      applyImpact(s, 1, qty);
-      pushTrade('buy', s, qty, fill, amount);
-      missionHit = markMission('firstBuy');
-      showToast('응원 매수 체결 · ' + displayName(s) + ' ' + fmt(qty) + '주 · ' + fmtP(amount) + (missionHit ? ' · 일일 미션 달성!' : ''));
-    } else {
-      var hh = state.holdings[s.id];
-      if (!hh || hh.qty < qty) { updateTradeUI(s); return; }
-      state.cash += amount;
-      hh.qty -= qty;
-      if (hh.qty <= 0) delete state.holdings[s.id];
-      applyImpact(s, -1, qty);
-      pushTrade('sell', s, qty, fill, amount);
-      showToast('회수 체결 · ' + displayName(s) + ' ' + fmt(qty) + '주 · ' + fmtP(amount));
+  function cheerTo(pid, amount) {
+    var p = findProfile(pid);
+    if (!p) return;
+    if (CHEER_STICKERS.indexOf(amount) === -1) return;
+    if (cooldownRemain(pid) > 0) { if (detail && detail.id === pid) updateCheerUI(p); return; }
+    var c = myCheer(pid);
+    var myN = c ? c.n : 0;
+    if (p.user && myN + 1 > OWN_CHEER_CAP) {
+      showToast('내 프로필 셀프 응원은 총 ' + OWN_CHEER_CAP + '회까지예요', 'warn');
+      if (detail && detail.id === pid) updateCheerUI(p);
+      return;
     }
-    if (!state.cooldowns || typeof state.cooldowns !== 'object') state.cooldowns = {};
-    state.cooldowns[s.id] = Date.now() + TRADE_COOLDOWN_MS;
-    detail.qty = 1;
-    el.qtyInput.value = '1';
+    if (state.points < amount) {
+      showToast('응원 포인트가 부족해요 · ' + fmtP(amount - state.points) + ' 더 필요해요', 'warn');
+      if (detail && detail.id === pid) updateCheerUI(p);
+      return;
+    }
+    state.points -= amount;
+    p.score += amount;
+    ensureWeekBars(p);
+    p.weekBars[6] += 1;
+    state.myCheers[pid] = { pts: (c ? c.pts : 0) + amount, n: myN + 1, at: Date.now() };
+    p.updatedAt = Date.now();
+    var first = markMission('firstCheer');
+    state.cooldowns[pid] = Date.now() + CHEER_COOLDOWN_MS;
     lastUpdate = Date.now();
     saveState();
     renderAll();
     ensureCooldownTimer();
+    showToast(fmtP(amount) + ' 응원 스티커! ' + displayShort(p) + ' 응원 점수 +' + fmt(amount) + (first ? ' · 오늘 첫 응원 미션 달성 (+1,000 P 받기)' : ''));
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
   }
 
-  /* ─────────── 공유 / 신고 / 상장폐지 ─────────── */
-  function shareUrlFor(s) {
-    return location.href.split('#')[0].split('?')[0] + '?s=' + encodeURIComponent(s.id);
+  function cancelCheer(pid) {
+    var p = findProfile(pid);
+    if (!p) return;
+    var c = myCheer(pid);
+    if (!c) return;
+    if (cooldownRemain(pid) > 0) { if (detail && detail.id === pid) updateCheerUI(p); return; }
+    state.points += c.pts;
+    p.score = Math.max(0, p.score - c.pts);
+    ensureWeekBars(p);
+    p.weekBars[6] = Math.max(0, p.weekBars[6] - c.n);
+    delete state.myCheers[pid];
+    p.updatedAt = Date.now();
+    state.cooldowns[pid] = Date.now() + CHEER_COOLDOWN_MS;
+    lastUpdate = Date.now();
+    saveState();
+    renderAll();
+    ensureCooldownTimer();
+    showToast('응원 취소 · ' + fmtP(c.pts) + '가 내 응원 포인트로 돌아왔어요');
   }
-  function qrUrlFor(s) {
-    return SITE_BASE + '?s=' + encodeURIComponent(s.id);
+
+  /* ─────────── 공유 / 신고 / 프로필 삭제 ─────────── */
+  function shareUrlFor(p) {
+    return location.href.split('#')[0].split('?')[0] + '?s=' + encodeURIComponent(p.id);
+  }
+  function qrUrlFor(p) {
+    return SITE_BASE + '?s=' + encodeURIComponent(p.id);
   }
   function legacyCopy(text) {
     try {
@@ -1687,16 +1613,16 @@
       } else resolve(legacyCopy(text));
     });
   }
-  function shareStock() {
+  function shareProfile() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) return;
-    var nm = displayName(s);
-    var url = shareUrlFor(s);
-    if (!s.user && navigator.share) {
+    var p = findProfile(detail.id);
+    if (!p) return;
+    var nm = displayName(p);
+    var url = shareUrlFor(p);
+    if (!p.user && navigator.share) {
       navigator.share({
-        title: nm + ' · STAR Stock',
-        text: nm + ' — 응원 지수 ' + fmt(s.price) + ' P | STAR Stock 가상 응원 거래소',
+        title: nm + ' · STAR Stock 동창회 랭킹',
+        text: nm + ' — 응원 점수 ' + fmt(p.score) + '점 | STAR Stock 동창회 랭킹',
         url: url
       }).then(function () { }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
@@ -1707,16 +1633,16 @@
       return;
     }
     copyText(url).then(function (ok) {
-      showToast(ok ? (s.user ? '내 종목 링크를 복사했어요' : '프로필 링크를 복사했어요') : '링크를 복사하지 못했어요', ok ? '' : 'warn');
+      showToast(ok ? (p.user ? '내 프로필 링크를 복사했어요' : '프로필 링크를 복사했어요') : '링크를 복사하지 못했어요', ok ? '' : 'warn');
     });
   }
 
   function openReport() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) return;
-    reportTargetId = s.id;
-    el.reportName.textContent = displayName(s);
+    var p = findProfile(detail.id);
+    if (!p) return;
+    reportTargetId = p.id;
+    el.reportName.textContent = displayName(p);
     el.reportDetail.value = '';
     el.reportError.hidden = true;
     el.reportReasons.querySelectorAll('input[name="reportReason"]').forEach(function (r) { r.checked = false; });
@@ -1729,9 +1655,9 @@
       el.reportError.hidden = false;
       return;
     }
-    var s = reportTargetId ? findStock(reportTargetId) : null;
+    var p = reportTargetId ? findProfile(reportTargetId) : null;
     state.reports.push({
-      at: Date.now(), id: reportTargetId, name: s ? displayName(s) : '',
+      at: Date.now(), id: reportTargetId, name: p ? displayName(p) : '',
       reason: sel.value, detail: el.reportDetail.value.trim()
     });
     if (state.reports.length > 200) state.reports = state.reports.slice(-200);
@@ -1742,37 +1668,41 @@
 
   function askDelist() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s || !s.user) return;
-    var h = state.holdings[s.id];
-    var held = h ? h.qty : 0;
+    var p = findProfile(detail.id);
+    if (!p || !p.user) return;
+    var c = myCheer(p.id);
     askConfirm({
-      title: '‘' + displayName(s) + '’ 상장폐지(삭제)',
+      title: '‘' + displayName(p) + '’ 프로필 삭제',
       desc: '프로필이 랭킹에서 즉시 삭제되고 복구할 수 없어요.' +
-        (held > 0 ? ' 보유 중인 ' + fmt(held) + '주는 현재가 ' + fmtP(s.price) + '로 회수되어 현금 ' + fmtP(held * s.price) + '이 지갑으로 돌아갑니다.' : ''),
-      okText: '상장폐지',
+        (c ? ' 내가 보낸 응원 ' + fmtP(c.pts) + '는 내 응원 포인트로 돌아갑니다.' : '') +
+        ' 이 프로필에 남긴 친구 한마디와 타이틀 투표도 함께 정리됩니다.',
+      okText: '프로필 삭제',
       danger: true,
-      onOk: function () { delistStock(s.id); }
+      onOk: function () { delistProfile(p.id); }
     });
   }
-  function delistStock(id) {
+  function delistProfile(id) {
     var idx = -1;
-    for (var i = 0; i < state.stocks.length; i++) if (state.stocks[i].id === id) { idx = i; break; }
+    for (var i = 0; i < state.profiles.length; i++) if (state.profiles[i].id === id) { idx = i; break; }
     if (idx < 0) return;
-    var s = state.stocks[idx];
-    var h = state.holdings[id];
-    if (h && h.qty > 0) { state.cash += h.qty * s.price; delete state.holdings[id]; }
+    var p = state.profiles[idx];
+    var c = myCheer(id);
+    if (c) { state.points += c.pts; delete state.myCheers[id]; }
     if (state.comments && state.comments[id]) delete state.comments[id];
     if (state.cooldowns && state.cooldowns[id]) delete state.cooldowns[id];
-    state.stocks.splice(idx, 1);
+    if (state.titleCounts && state.titleCounts[id]) delete state.titleCounts[id];
+    TITLES.forEach(function (t) {
+      if (state.titleVotes && state.titleVotes[t.key] === id) state.titleVotes[t.key] = null;
+    });
+    state.profiles.splice(idx, 1);
     lastUpdate = Date.now();
     saveState();
     closeModal('detailModal');
     renderAll();
-    showToast(s.name + ' 상장폐지 완료');
+    showToast(displayShort(p) + ' 프로필을 삭제했어요');
   }
 
-  /* ─────────── 나도 상장하기 ─────────── */
+  /* ─────────── 내 프로필 등록 ─────────── */
   function updateIpoPreview() {
     if (!el.ipoPreview) return;
     var real = el.ipoRealName.value.trim();
@@ -1812,48 +1742,46 @@
     if (alias.length > 12) { err('활동명은 12자 이하로 입력해 주세요.', el.ipoAlias); return; }
     if (!/^[가-힣a-zA-Z0-9 ._·-]+$/.test(alias)) { err('활동명에는 한글·영문·숫자·공백만 사용할 수 있어요.', el.ipoAlias); return; }
     function norm(x) { return String(x).replace(/\s+/g, '').toLowerCase(); }
-    var dup = state.stocks.some(function (s) { return norm(s.alias || s.name) === norm(alias); });
-    if (dup) { err('같은 활동명의 종목이 이미 있어요. 다른 활동명으로 등록해 주세요.', el.ipoAlias); return; }
+    var dup = state.profiles.some(function (p) { return norm(p.alias || p.name) === norm(alias); });
+    if (dup) { err('같은 활동명의 프로필이 이미 있어요. 다른 활동명으로 등록해 주세요.', el.ipoAlias); return; }
     if (!el.ipoConsent.checked) { err('본인 직접 등록 동의에 체크해 주세요.'); return; }
 
     var now = Date.now();
     var id = 'u' + now.toString(36) + Math.random().toString(36).slice(2, 5);
-    var rnd = mulberry32(hashStr(id + alias));
-    var price = NEW_LISTING_PRICE;
-    var d1 = genSeries(price, D1_LEN, 0.004, 0.0035, rnd);
-    var w1 = genSeries(price, W1_LEN, 0.008, 0.003, rnd);
-    var m1 = genSeries(price, M1_LEN, 0.015, 0.004, rnd);
-    var s = {
-      id: id, realName: realName, alias: alias, maskReal: maskReal,
-      name: '', category: category, bio: bio || '한줄 소개 준비 중',
-      price: price, prevClose: d1[0], hist: { d1: d1, w1: w1, m1: m1 },
-      listedAt: now, isNew: true, user: true, updatedAt: now
+    var p = {
+      id: id, realName: realName, alias: alias, maskReal: maskReal, name: '',
+      category: category, bio: bio || '한줄 소개 준비 중',
+      user: true, score: NEW_PROFILE_SCORE,
+      weekBars: [0, 0, 0, 0, 0, 0, 0], barsDate: todayKey(),
+      joinedAt: now, isNew: true, groupId: null, prevRank: null, updatedAt: now
     };
-    s.name = displayName(s);
+    p.name = composeDisplayName(realName, alias, maskReal);
     var groupMsg = '';
     if (state.pendingGroupId) {
       var pg = findGroupById(state.pendingGroupId);
       if (pg) {
-        s.groupId = pg.id;
+        p.groupId = pg.id;
         groupMsg = ' · ‘' + groupName(pg) + '’ 모임에 소속됐어요';
+        activeGroupId = pg.id;
       }
       state.pendingGroupId = null;
     }
-    state.stocks.push(s);
+    state.profiles.push(p);
+    if (!state.titleCounts) state.titleCounts = {};
+    state.titleCounts[id] = zeroTitleRow();
     lastUpdate = now;
-    tickerSig = '';
     saveState();
     closeModal('ipoModal');
     renderAll();
-    showToast(alias + ' 상장 완료! 공모가 10,000 P' + groupMsg);
+    showToast(alias + ' 프로필 등록 완료! 기본 응원 점수 1,000점' + groupMsg);
     setTimeout(function () { openDetail(id); }, 280);
   }
 
   /* ─────────── 활동명·한줄소개 수정 ─────────── */
   function updateEditPreview() {
     if (!el.editPreview) return;
-    var s = editId ? findStock(editId) : null;
-    var real = s && s.realName ? s.realName : '';
+    var p = editId ? findProfile(editId) : null;
+    var real = p && p.realName ? p.realName : '';
     var alias = el.editAlias.value.trim();
     var mask = el.editMask.disabled ? false : !!el.editMask.checked;
     var shown = real ? (mask ? maskRealName(real) : real) : (mask ? '홍*동' : '홍길동');
@@ -1861,14 +1789,14 @@
   }
   function openEdit() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s || !s.user) return;
-    editId = s.id;
-    el.editRealName.textContent = s.realName || '—';
-    el.editAlias.value = s.alias || s.name;
-    el.editBio.value = (s.bio && s.bio !== '한줄 소개 준비 중') ? s.bio : '';
-    el.editMask.checked = !!s.maskReal;
-    el.editMask.disabled = !s.realName;
+    var p = findProfile(detail.id);
+    if (!p || !p.user) return;
+    editId = p.id;
+    el.editRealName.textContent = p.realName || '—';
+    el.editAlias.value = p.alias || p.name;
+    el.editBio.value = (p.bio && p.bio !== '한줄 소개 준비 중') ? p.bio : '';
+    el.editMask.checked = !!p.maskReal;
+    el.editMask.disabled = !p.realName;
     el.editAliasCount.textContent = String(el.editAlias.value.length);
     el.editBioCount.textContent = String(el.editBio.value.length);
     el.editError.hidden = true;
@@ -1876,11 +1804,11 @@
     openModal('editModal');
   }
   function submitEdit() {
-    var s = editId ? findStock(editId) : null;
-    if (!s) return;
+    var p = editId ? findProfile(editId) : null;
+    if (!p) return;
     var alias = el.editAlias.value.trim().replace(/\s+/g, ' ');
     var bio = el.editBio.value.trim().replace(/\s+/g, ' ');
-    var maskReal = el.editMask.disabled ? !!s.maskReal : !!el.editMask.checked;
+    var maskReal = el.editMask.disabled ? !!p.maskReal : !!el.editMask.checked;
     function err(m, focusEl) {
       el.editError.textContent = m;
       el.editError.hidden = false;
@@ -1890,27 +1818,27 @@
     if (alias.length > 12) { err('활동명은 12자 이하로 입력해 주세요.', el.editAlias); return; }
     if (!/^[가-힣a-zA-Z0-9 ._·-]+$/.test(alias)) { err('활동명에는 한글·영문·숫자·공백만 사용할 수 있어요.', el.editAlias); return; }
     function norm(x) { return String(x).replace(/\s+/g, '').toLowerCase(); }
-    var dup = state.stocks.some(function (o) { return o.id !== s.id && norm(o.alias || o.name) === norm(alias); });
-    if (dup) { err('같은 활동명의 종목이 이미 있어요. 다른 활동명으로 바꿔 주세요.', el.editAlias); return; }
+    var dup = state.profiles.some(function (o) { return o.id !== p.id && norm(o.alias || o.name) === norm(alias); });
+    if (dup) { err('같은 활동명의 프로필이 이미 있어요. 다른 활동명으로 바꿔 주세요.', el.editAlias); return; }
 
-    s.alias = alias;
-    s.bio = bio || '한줄 소개 준비 중';
-    s.maskReal = maskReal;
-    s.name = displayName(s);
-    s.updatedAt = Date.now();
+    p.alias = alias;
+    p.bio = bio || '한줄 소개 준비 중';
+    p.maskReal = maskReal;
+    p.name = composeDisplayName(p.realName, p.alias, p.maskReal);
+    p.updatedAt = Date.now();
     lastUpdate = Date.now();
-    tickerSig = '';
     saveState();
     closeModal('editModal');
-    if (detail) {
-      el.dName.textContent = s.name;
-      el.dBio.textContent = s.bio;
+    if (detail && detail.id === p.id) {
+      el.dName.textContent = displayName(p);
+      el.dBio.textContent = p.bio;
+      el.dAvatar.setAttribute('style', avatarStyle(displayName(p)));
     }
     renderAll();
     showToast('활동명·한줄소개를 수정했어요');
   }
 
-  /* ─────────── 상장 카드 (Canvas 1080×1350 PNG) ─────────── */
+  /* ─────────── 공유 카드 (Canvas 1080×1350 PNG) ─────────── */
   var CARD_FONT = '"Noto Sans CJK KR","Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif';
 
   function loadLogo() {
@@ -1918,7 +1846,7 @@
     logoPromise = new Promise(function (resolve) {
       try {
         var img = new Image();
-        img.onload = function () { logoImg = img; resolve(img); };
+        img.onload = function () { resolve(img); };
         img.onerror = function () { resolve(null); };
         img.src = 'icon.svg';
       } catch (e) { resolve(null); }
@@ -1957,16 +1885,26 @@
     ctx.textBaseline = 'alphabetic';
     return w;
   }
+  function cvAvatarSquare(ctx, nm, x, y, s, r) {
+    var hue = hueOf(nm);
+    var ag = ctx.createLinearGradient(x, y, x + s, y + s);
+    ag.addColorStop(0, 'hsl(' + hue + ' 62% 48%)');
+    ag.addColorStop(1, 'hsl(' + ((hue + 34) % 360) + ' 60% 36%)');
+    cvRR(ctx, x, y, s, s, r); ctx.fillStyle = ag; ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 ' + Math.round(s * 0.48) + 'px ' + CARD_FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(firstChar(nm), x + s / 2, y + s / 2 + 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  function drawShareCard(cv, s, logo) {
+  /* ── 프로필 공유 카드 (내 순위 + 획득 타이틀 + QR) ── */
+  function drawProfileCard(cv, p, logo) {
     var W = 1080, H = 1350;
     var ctx = cv.getContext('2d');
-    var chg = changePct(s), cls = clsOf(chg);
-    var upC = '#F04452', downC = '#3182F6', flatC = '#7E899C';
-    var col = cls === 'up' ? upC : cls === 'down' ? downC : flatC;
-    var rank = getRanks().get(s.id) || 0;
-    var nm = displayName(s);
-    var hue = hueOf(nm);
+    var rank = getRanks().get(p.id) || 0;
+    var nm = displayName(p);
+    var achieved = TITLES.filter(function (t) { var l = titleLeader(t.key); return !!(l && l.id === p.id && l.count > 0); });
 
     // 배경
     var bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -1976,13 +1914,11 @@
     g1.addColorStop(0, 'rgba(127,168,255,0.24)'); g1.addColorStop(1, 'rgba(127,168,255,0)');
     ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
     var g2 = ctx.createRadialGradient(120, 1340, 0, 120, 1340, 640);
-    g2.addColorStop(0, 'rgba(249,195,78,0.18)'); g2.addColorStop(1, 'rgba(249,195,78,0)');
+    g2.addColorStop(0, 'rgba(16,185,129,0.20)'); g2.addColorStop(1, 'rgba(16,185,129,0)');
     ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
-    // 그리드
     ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 1;
     for (var gx = 60; gx < W; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
     for (var gy = 60; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-    // 테두리
     cvRR(ctx, 22, 22, W - 44, H - 44, 48);
     ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2; ctx.stroke();
 
@@ -2006,25 +1942,16 @@
     var wStar = ctx.measureText('STAR ').width;
     ctx.fillStyle = '#F9C34E'; ctx.fillText('Stock', 184 + wStar, 108);
     ctx.fillStyle = '#8C97AA'; ctx.font = '600 22px ' + CARD_FONT;
-    ctx.fillText('가상 스타 응원 거래소 · 내 네임밸류 모의 상장 게임', 184, 146);
-    cvPill(ctx, '가상 게임', W - 68 - 132, 82, { font: '700 22px ' + CARD_FONT, padX: 16, h: 46, bg: 'rgba(249,195,78,0.14)', stroke: 'rgba(249,195,78,0.4)', color: '#FFD873' });
+    ctx.fillText('동창회 랭킹 · CLASS REUNION', 184, 146);
+    cvPill(ctx, '무료 게임', W - 68 - 132, 82, { font: '700 22px ' + CARD_FONT, padX: 16, h: 46, bg: 'rgba(249,195,78,0.14)', stroke: 'rgba(249,195,78,0.4)', color: '#FFD873' });
 
-    // 구분선
     ctx.beginPath(); ctx.moveTo(68, 188); ctx.lineTo(W - 68, 188);
     ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 2; ctx.stroke();
 
-    // 아바타
+    // 아바타 + 프레임
     var ax = 68, ay = 232, as = 208;
-    var ag = ctx.createLinearGradient(ax, ay, ax + as, ay + as);
-    ag.addColorStop(0, 'hsl(' + hue + ' 62% 48%)'); ag.addColorStop(1, 'hsl(' + ((hue + 34) % 360) + ' 60% 33%)');
-    cvRR(ctx, ax, ay, as, as, 56); ctx.fillStyle = ag; ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.font = '800 96px ' + CARD_FONT;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(firstChar(nm), ax + as / 2, ay + as / 2 - 4);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-
-    // 장착 프레임 링
-    var frame = equippedFrame(s);
+    cvAvatarSquare(ctx, nm, ax, ay, as, 56);
+    var frame = equippedFrame(p);
     if (frame) {
       cvRR(ctx, ax - 10, ay - 10, as + 20, as + 20, 64);
       ctx.lineWidth = 12;
@@ -2039,10 +1966,10 @@
       }
     }
 
-    // 순위
+    // 인기 순위
     var rx = ax + as + 44;
     ctx.fillStyle = '#7E899C'; ctx.font = '700 26px ' + CARD_FONT;
-    ctx.fillText('전체 랭킹', rx, ay + 42);
+    ctx.fillText('전체 인기 순위', rx, ay + 42);
     var rankTxt = '#' + rank;
     ctx.fillStyle = '#FFD873'; ctx.font = '800 104px ' + CARD_FONT;
     ctx.fillText(rankTxt, rx, ay + 150);
@@ -2050,7 +1977,7 @@
     ctx.fillStyle = '#EDF1F8'; ctx.font = '800 40px ' + CARD_FONT;
     ctx.fillText('위', rx + rankW + 10, ay + 144);
     ctx.fillStyle = '#8C97AA'; ctx.font = '600 24px ' + CARD_FONT;
-    ctx.fillText('1,000만 명 중 상위 ' + topPct(rank) + '%', rx, ay + 194);
+    ctx.fillText('동창 ' + state.profiles.length + '명 중', rx, ay + 194);
 
     // 이름
     var namePx = cvFitPx(ctx, nm, W - 136, '800', 76, 40);
@@ -2058,159 +1985,146 @@
     ctx.textAlign = 'left';
     ctx.fillText(nm, 68, 560);
 
-    // 칩 (분야 · 내 등록/가상 인물 · 장착 뱃지 · 부스트 · 신규)
+    // 칩
     var cx = 68, cy = 586;
     var chipFont = '700 24px ' + CARD_FONT;
-    cx += cvPill(ctx, s.category, cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(127,168,255,0.14)', stroke: 'rgba(127,168,255,0.3)', color: '#A6BBDF' }) + 10;
-    if (s.user) {
-      cx += cvPill(ctx, '내 등록', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(25,195,125,0.14)', stroke: 'rgba(25,195,125,0.34)', color: '#5FE0AC' }) + 10;
-      var eb = equippedBadge(s);
+    cx += cvPill(ctx, p.category, cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(127,168,255,0.14)', stroke: 'rgba(127,168,255,0.3)', color: '#A6BBDF' }) + 10;
+    if (p.user) {
+      cx += cvPill(ctx, '내 프로필', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(25,195,125,0.14)', stroke: 'rgba(25,195,125,0.34)', color: '#5FE0AC' }) + 10;
+      var eb = equippedBadge(p);
       if (eb) {
         var bcol = eb.key === 'founder' ? '#FFD873' : eb.key === 'cheerking' ? '#FF8B95' : '#C9B2FF';
         var bbg = eb.key === 'founder' ? 'rgba(249,195,78,0.16)' : eb.key === 'cheerking' ? 'rgba(240,68,82,0.16)' : 'rgba(168,130,255,0.18)';
         cx += cvPill(ctx, eb.name, cx, cy, { font: chipFont, padX: 18, h: 46, bg: bbg, stroke: bcol, color: bcol }) + 10;
       }
-      if (boostActive()) {
-        cx += cvPill(ctx, '부스트 24H', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(249,195,78,0.9)', color: '#241500' }) + 10;
-      }
+      if (boostActive()) cx += cvPill(ctx, '상단 노출 24H', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(249,195,78,0.9)', color: '#241500' }) + 10;
     } else {
-      cx += cvPill(ctx, '가상 인물', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(127,168,255,0.12)', stroke: 'rgba(127,168,255,0.24)', color: '#A6BBDF' }) + 10;
-      if (s.isNew) cx += cvPill(ctx, '신규 상장', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(249,195,78,0.14)', stroke: 'rgba(249,195,78,0.3)', color: '#FFD873' }) + 10;
+      cx += cvPill(ctx, '가상 동창', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(127,168,255,0.12)', stroke: 'rgba(127,168,255,0.24)', color: '#A6BBDF' }) + 10;
+      if (p.isNew) cx += cvPill(ctx, '신규 합류', cx, cy, { font: chipFont, padX: 18, h: 46, bg: 'rgba(249,195,78,0.14)', stroke: 'rgba(249,195,78,0.3)', color: '#FFD873' }) + 10;
     }
 
-    // 응원 지수
+    // 응원 점수 + 이번 주 응원
     ctx.fillStyle = '#7E899C'; ctx.font = '700 26px ' + CARD_FONT;
-    ctx.fillText('현재 응원 지수', 68, 712);
-    var priceTxt = fmt(s.price);
+    ctx.fillText('응원 점수', 68, 712);
+    var scoreTxt = fmt(p.score);
     ctx.fillStyle = '#EDF1F8'; ctx.font = '800 116px ' + CARD_FONT;
-    ctx.fillText(priceTxt, 68, 822);
-    var pw = ctx.measureText(priceTxt).width;
+    ctx.fillText(scoreTxt, 68, 822);
+    var sw = ctx.measureText(scoreTxt).width;
     ctx.fillStyle = '#7E899C'; ctx.font = '800 44px ' + CARD_FONT;
-    ctx.fillText('P', 68 + pw + 14, 820);
-    ctx.fillStyle = col; ctx.font = '800 44px ' + CARD_FONT;
-    ctx.fillText((cls === 'up' ? '▲ ' : cls === 'down' ? '▼ ' : '– ') + fmtPct(chg), 68, 886);
-    var cw = ctx.measureText((cls === 'up' ? '▲ ' : cls === 'down' ? '▼ ' : '– ') + fmtPct(chg)).width;
-    ctx.fillStyle = '#7E899C'; ctx.font = '600 26px ' + CARD_FONT;
-    ctx.fillText('전일 대비', 68 + cw + 16, 886);
+    ctx.fillText('점', 68 + sw + 14, 820);
 
-    // 1일 스파크라인
-    var arr = s.hist.d1, n = arr.length;
-    var sx = 68, sy = 944, sw = W - 136, sh = 168;
-    var min = Infinity, max = -Infinity, i;
-    for (i = 0; i < n; i++) { if (arr[i] < min) min = arr[i]; if (arr[i] > max) max = arr[i]; }
-    if (max === min) { max += 1; min -= 1; }
-    var pad = (max - min) * 0.12; min -= pad; max += pad;
-    var px0 = function (k) { return sx + (n > 1 ? k / (n - 1) : 0) * sw; };
-    var py0 = function (v) { return sy + sh - ((v - min) / (max - min)) * sh; };
-    // area
-    ctx.beginPath();
-    ctx.moveTo(px0(0), py0(arr[0]));
-    for (i = 1; i < n; i++) ctx.lineTo(px0(i), py0(arr[i]));
-    ctx.lineTo(sx + sw, sy + sh); ctx.lineTo(sx, sy + sh); ctx.closePath();
-    var fg = ctx.createLinearGradient(0, sy, 0, sy + sh);
-    fg.addColorStop(0, cls === 'up' ? 'rgba(240,68,82,0.36)' : cls === 'down' ? 'rgba(49,130,246,0.36)' : 'rgba(126,137,156,0.28)');
-    fg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = fg; ctx.fill();
-    // line
-    ctx.beginPath();
-    ctx.moveTo(px0(0), py0(arr[0]));
-    for (i = 1; i < n; i++) ctx.lineTo(px0(i), py0(arr[i]));
-    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-    // last dot
-    ctx.beginPath(); ctx.arc(px0(n - 1), py0(arr[n - 1]), 9, 0, Math.PI * 2);
-    ctx.fillStyle = col; ctx.fill();
-    ctx.strokeStyle = '#0B0E14'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7E899C'; ctx.font = '700 26px ' + CARD_FONT;
+    ctx.fillText('이번 주 응원', W - 68, 712);
+    var wkTxt = fmt(weekCountOf(p)) + '회';
+    ctx.fillStyle = '#5FE0AC'; ctx.font = '800 76px ' + CARD_FONT;
+    ctx.fillText(wkTxt, W - 68, 812);
+    ctx.textAlign = 'left';
 
-    // 링크 필 (좌측)
+    // 획득 타이틀
+    ctx.fillStyle = '#7E899C'; ctx.font = '700 26px ' + CARD_FONT;
+    ctx.fillText('획득 타이틀 · 추억 타이틀 4종 1위', 68, 924);
+    var tGap = 12, tW = Math.floor((W - 136 - tGap * 3) / 4), tY = 950, tH = 112;
+    TITLES.forEach(function (t, i) {
+      var tx = 68 + i * (tW + tGap);
+      var on = achieved.some(function (a) { return a.key === t.key; });
+      cvRR(ctx, tx, tY, tW, tH, 24);
+      ctx.fillStyle = on ? 'rgba(249,195,78,0.16)' : 'rgba(255,255,255,0.035)'; ctx.fill();
+      ctx.strokeStyle = on ? 'rgba(249,195,78,0.62)' : 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '700 36px ' + CARD_FONT;
+      ctx.fillStyle = on ? '#FFFFFF' : 'rgba(255,255,255,0.28)';
+      ctx.fillText(t.emoji, tx + tW / 2, tY + 34);
+      var tPx = cvFitPx(ctx, t.name, tW - 24, '800', 26, 16);
+      ctx.font = '800 ' + tPx + 'px ' + CARD_FONT;
+      ctx.fillStyle = on ? '#FFE7A8' : 'rgba(255,255,255,0.30)';
+      ctx.fillText(t.name, tx + tW / 2, tY + 72);
+      ctx.font = '700 20px ' + CARD_FONT;
+      ctx.fillStyle = on ? '#FFD873' : 'rgba(255,255,255,0.24)';
+      ctx.fillText(on ? '1위 획득' : '미획득', tx + tW / 2, tY + 96);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    });
+
+    // 링크 필
     var linkW = 718;
     cvRR(ctx, 68, 1136, linkW, 66, 20);
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#B8C1D1';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var linkTxt = '86inho-arch.github.io/star-stock/?s=' + s.id;
+    var linkTxt = '86inho-arch.github.io/star-stock/?s=' + p.id;
     var linkPx = cvFitPx(ctx, linkTxt, linkW - 44, '600', 27, 15);
     ctx.font = '600 ' + linkPx + 'px ' + CARD_FONT;
     ctx.fillText(linkTxt, 68 + linkW / 2, 1136 + 34);
 
-    // QR 코드 (우측 하단 · 실제 스캔 가능 · 외부 CDN 없음)
+    // QR 코드 (우측 하단 · 실제 스캔 가능)
     var qrBox = 210, qrX = W - 68 - qrBox, qrY = 1116;
-    if (window.StarQR) {
-      window.StarQR.draw(ctx, qrUrlFor(s), qrX, qrY, qrBox);
-    }
+    if (window.StarQR) window.StarQR.draw(ctx, qrUrlFor(p), qrX, qrY, qrBox);
     cvRR(ctx, qrX + 1, qrY + 1, qrBox - 2, qrBox - 2, 14);
     ctx.strokeStyle = 'rgba(11,14,20,0.14)'; ctx.lineWidth = 2; ctx.stroke();
 
-    // QR 안내 캡션 (좌측)
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#8C97AA'; ctx.font = '600 20px ' + CARD_FONT;
-    ctx.fillText('QR 스캔으로 바로 열기', 70, 1234);
+    ctx.fillText('QR 스캔으로 내 프로필 바로 열기', 70, 1234);
 
-    // 푸터 고지 (좌측 영역)
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'center';
     var cx2 = 68 + linkW / 2;
-    var ftTxt = 'STAR Stock · 내 네임밸류 모의 상장 게임';
+    var ftTxt = 'STAR Stock · 동창회 랭킹 · 무료 응원 게임';
     var ftPx = cvFitPx(ctx, ftTxt, linkW, '700', 26, 18);
     ctx.fillStyle = '#FFD873'; ctx.font = '700 ' + ftPx + 'px ' + CARD_FONT;
     ctx.fillText(ftTxt, cx2, 1272);
-    var flTxt = '실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트';
+    var flTxt = '현금 환전 불가 · 본인 직접 등록 · 초기 프로필은 가상 인물';
     var flPx = cvFitPx(ctx, flTxt, linkW, '600', 20, 13);
     ctx.fillStyle = '#8C97AA'; ctx.font = '600 ' + flPx + 'px ' + CARD_FONT;
     ctx.fillText(flTxt, cx2, 1304);
   }
 
-  function buildShareCard(s, noLogo) {
+  function buildProfileCard(p, noLogo) {
     return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
       var cv = document.createElement('canvas');
       cv.width = 1080; cv.height = 1350;
-      drawShareCard(cv, s, logo);
+      drawProfileCard(cv, p, logo);
       var dataUrl;
-      try {
-        dataUrl = cv.toDataURL('image/png');
-      } catch (e) {
-        if (!noLogo) return buildShareCard(s, true);
-        throw e;
-      }
+      try { dataUrl = cv.toDataURL('image/png'); }
+      catch (e) { if (!noLogo) return buildProfileCard(p, true); throw e; }
       return new Promise(function (resolve) {
-        cv.toBlob(function (blob) {
-          resolve({ canvas: cv, dataUrl: dataUrl, blob: blob });
-        }, 'image/png');
+        cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
       });
     });
   }
 
   function openShareCard() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) return;
-    buildShareCard(s, false).then(function (res) {
+    var p = findProfile(detail.id);
+    if (!p) return;
+    buildProfileCard(p, false).then(function (res) {
       cardDataUrl = res.dataUrl;
       cardBlob = res.blob;
       el.cardPreviewImg.src = cardDataUrl;
       openModal('cardModal');
     }).catch(function () {
-      showToast('상장 카드를 만들지 못했어요', 'warn');
+      showToast('프로필 카드를 만들지 못했어요', 'warn');
     });
   }
 
   function downloadCard() {
     if (!cardDataUrl) return;
-    var id = detail ? detail.id : 'star';
+    var id = detail ? detail.id : 'profile';
     var a = document.createElement('a');
     a.href = cardDataUrl;
-    a.download = 'star-stock-card-' + id + '.png';
+    a.download = 'star-stock-profile-' + id + '.png';
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('상장 카드 PNG를 저장했어요');
+    showToast('프로필 공유 카드 PNG를 저장했어요');
   }
 
-  function fallbackCardShare(s) {
-    copyText(displayName(s) + ' — 응원 지수 ' + fmt(s.price) + ' P | STAR Stock 가상 응원 거래소\n' + shareUrlFor(s)).then(function (ok) {
+  function fallbackCardShare(p) {
+    copyText(displayName(p) + ' — 응원 점수 ' + fmt(p.score) + '점 | STAR Stock 동창회 랭킹\n' + shareUrlFor(p)).then(function (ok) {
       if (ok) {
         var newly = markMission('cardShare');
-        showToast(newly ? '상장 카드 공유 완료! 일일 미션 달성 · +1,500 P 받기' : '이 브라우저는 파일 공유 미지원 · 링크를 복사했어요');
+        showToast(newly ? '프로필 카드 공유 완료! 오늘 미션 달성 · +1,500 P 받기' : '이 브라우저는 파일 공유 미지원 · 링크를 복사했어요');
       } else {
         showToast('공유하지 못했어요 · PNG 저장을 이용해 주세요', 'warn');
       }
@@ -2218,43 +2132,140 @@
   }
   function shareCard() {
     if (!detail) return;
-    var s = findStock(detail.id);
-    if (!s) return;
+    var p = findProfile(detail.id);
+    if (!p) return;
     var blob = cardBlob;
     try {
       if (blob && navigator.canShare && typeof File === 'function') {
-        var file = new File([blob], 'star-stock-card.png', { type: 'image/png' });
+        var file = new File([blob], 'star-stock-profile.png', { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           navigator.share({
             files: [file],
-            title: displayName(s) + ' · STAR Stock',
-            text: displayName(s) + ' — 응원 지수 ' + fmt(s.price) + ' P | STAR Stock 가상 응원 거래소'
+            title: displayName(p) + ' · STAR Stock 동창회 랭킹',
+            text: displayName(p) + ' — 응원 점수 ' + fmt(p.score) + '점 | STAR Stock 동창회 랭킹'
           }).then(function () {
             var newly = markMission('cardShare');
-            showToast(newly ? '상장 카드를 공유했어요 · 일일 미션 달성 (+1,500 P 받기)' : '상장 카드를 공유했어요');
+            showToast(newly ? '프로필 카드를 공유했어요 · 오늘 미션 달성 (+1,500 P 받기)' : '프로필 카드를 공유했어요');
           }).catch(function (err) {
             if (err && err.name === 'AbortError') return;
-            fallbackCardShare(s);
+            fallbackCardShare(p);
           });
           return;
         }
       }
     } catch (e) { /* fall through */ }
-    fallbackCardShare(s);
+    fallbackCardShare(p);
   }
 
   /* ══════════════════════════════════════════════
-     v3 — 친구 한마디 (일촌평 댓글)
+     친구 한마디 (일촌평 댓글)
      ══════════════════════════════════════════════ */
+  function seedComments() {
+    var now = Date.now();
+    var H = 3600 * 1000;
+    var raw = {
+      s01: [
+        { a: '박지훈', t: '야 요즘 잘 나가는구나! 다음 모임 총무 당첨ㅋㅋ', h: 5 },
+        { a: '김서연', t: '라이브 무대 진짜 멋졌어 · 우리 반 자랑거리 ㅎㅎ', h: 27 }
+      ],
+      s02: [
+        { a: '이준', t: '드라마 주연 축하해!! 다음 모임 때 사인 받을게ㅋㅋ', h: 9 },
+        { a: '최유리', t: '어릴 때부터 연기 잘하더니 결국 해냈네 · 축하해!', h: 40 }
+      ],
+      s03: [
+        { a: '정민아', t: '오랜만에 영상 봤는데 웃겨서 한참 봤어 ㅋㅋㅋ', h: 14 }
+      ],
+      s04: [
+        { a: '한예린', t: '스타일 진짜 좋다 · 우리 모임 패션왕 인정!', h: 20 }
+      ],
+      s05: [
+        { a: '강현우', t: '자작곡 들어봤어 · 다음 모임에서 라이브 한 곡 해줘!', h: 31 }
+      ],
+      s06: [
+        { a: '윤소라', t: '눈빛 연기 뭐야 · 다음 모임 총무 당첨ㅋㅋ', h: 18 }
+      ],
+      s07: [
+        { a: '전지호', t: '새벽 방송 보다가 잠 깼어 ㅋㅋㅋ 다음엔 우리 모임 이름도 불러 줘', h: 7 }
+      ],
+      s10: [
+        { a: '오동민', t: '요리 영상 보고 따라했는데 성공! 다음 모임엔 이거 들고 갈게', h: 23 }
+      ],
+      s13: [
+        { a: '김서연', t: '그림 너무 좋다 · 우리 동창회 공식 일러스트레이터 합격!', h: 12 }
+      ],
+      s14: [
+        { a: '신하은', t: '노래 진짜 잘 부른다 · 다음 모임 노래방 1등 예약', h: 16 }
+      ]
+    };
+    var out = {};
+    Object.keys(raw).forEach(function (sid) {
+      out[sid] = raw[sid].map(function (c, i) {
+        return { id: 'c_seed_' + sid + '_' + i, author: c.a, text: c.t, at: now - c.h * H, mine: false, reported: false };
+      });
+    });
+    return out;
+  }
+  function normalizeComment(c) {
+    if (!c || typeof c !== 'object') return null;
+    var text = String(c.text == null ? '' : c.text).replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    if (Array.from(text).length > CMT_MAX) text = Array.from(text).slice(0, CMT_MAX).join('');
+    var author = String(c.author == null ? '' : c.author).replace(/\s+/g, ' ').trim();
+    if (!author) author = '일촌';
+    if (Array.from(author).length > CMT_AUTHOR_MAX) author = Array.from(author).slice(0, CMT_AUTHOR_MAX).join('');
+    return {
+      id: typeof c.id === 'string' && c.id ? c.id : 'c' + hashStr(text + author + (c.at || '')).toString(36),
+      author: author, text: text,
+      at: typeof c.at === 'number' && isFinite(c.at) ? c.at : Date.now(),
+      mine: !!c.mine, reported: !!c.reported
+    };
+  }
+  function getComments(pid) {
+    if (!state.comments || typeof state.comments !== 'object') state.comments = {};
+    if (!Array.isArray(state.comments[pid])) state.comments[pid] = [];
+    return state.comments[pid];
+  }
+  function filterNormalize(t) {
+    return String(t || '').toLowerCase().replace(/[\s\-_.,~!@#$%^&*()+=|\\/:;"'<>{}\[\]?]/g, '');
+  }
+  function badWordIn(text) {
+    var norm = filterNormalize(text);
+    if (!norm) return null;
+    var collapsed = norm.replace(/(.)\1+/g, '$1');
+    for (var i = 0; i < BAD_WORDS.length; i++) {
+      var w = BAD_WORDS[i];
+      if (norm.indexOf(w) !== -1 || collapsed.indexOf(w) !== -1) return w;
+    }
+    return null;
+  }
+  function timeAgo(ts) {
+    var diff = Date.now() - ts;
+    if (!isFinite(diff) || diff < 0) diff = 0;
+    var m = Math.floor(diff / 60000);
+    if (m < 1) return '방금 전';
+    if (m < 60) return m + '분 전';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + '시간 전';
+    var d = Math.floor(h / 24);
+    if (d < 7) return d + '일 전';
+    var dt = new Date(ts);
+    return (dt.getMonth() + 1) + '.' + dt.getDate() + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+  }
+  function defaultCmtAuthor() {
+    if (state && typeof state.cmtAuthorName === 'string' && state.cmtAuthorName) return state.cmtAuthorName;
+    var mine = (state && state.profiles) ? getUserProfile() : null;
+    return (mine && (mine.alias || '').trim()) || '일촌';
+  }
+
   function setCmtError(msg) {
     if (!el.cmtErr) return;
     if (!msg) { el.cmtErr.hidden = true; el.cmtErr.textContent = ''; return; }
     el.cmtErr.textContent = msg; el.cmtErr.hidden = false;
   }
-  function renderComments(stockId) {
-    stockId = stockId || (detail ? detail.id : null);
-    if (!stockId || !el.cmtList) return;
-    var list = getComments(stockId).slice().sort(function (a, b) { return b.at - a.at; });
+  function renderComments(pid) {
+    pid = pid || (detail ? detail.id : null);
+    if (!pid || !el.cmtList) return;
+    var list = getComments(pid).slice().sort(function (a, b) { return b.at - a.at; });
     el.cmtCount.textContent = '(' + list.length + ')';
     if (!list.length) {
       el.cmtList.innerHTML = '<div class="cmt-empty">아직 한마디가 없어요. 첫 번째 따뜻한 한마디를 남겨 주세요!</div>';
@@ -2280,7 +2291,7 @@
   }
   function submitComment() {
     if (!detail) return;
-    var s = findStock(detail.id); if (!s) return;
+    var p = findProfile(detail.id); if (!p) return;
     var text = (el.cmtInput.value || '').replace(/\s+/g, ' ').trim();
     var author = (el.cmtAuthor.value || '').replace(/\s+/g, ' ').trim() || defaultCmtAuthor();
     var len = Array.from(text).length;
@@ -2291,29 +2302,29 @@
       setCmtError('사용할 수 없는 표현이 포함되어 있어요. 욕설·비방 대신 따뜻한 한마디 부탁해요. (금칙어 안내)');
       return;
     }
-    var arr = getComments(s.id);
+    var arr = getComments(p.id);
     arr.push({
       id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       author: author, text: text, at: Date.now(), mine: true, reported: false
     });
-    if (arr.length > 60) state.comments[s.id] = arr.slice(-60);
+    if (arr.length > 60) state.comments[p.id] = arr.slice(-60);
     state.cmtAuthorName = author;
     saveState();
     el.cmtInput.value = '';
     el.cmtLen.textContent = '0';
     el.cmtAuthor.value = author;
     setCmtError('');
-    renderComments(s.id);
+    renderComments(p.id);
     showToast('친구 한마디를 남겼어요');
   }
-  function findComment(stockId, cid) {
-    var arr = getComments(stockId);
+  function findComment(pid, cid) {
+    var arr = getComments(pid);
     for (var i = 0; i < arr.length; i++) if (arr[i].id === cid) return arr[i];
     return null;
   }
-  function askReportComment(stockId, cid) {
-    var c = findComment(stockId, cid); if (!c) return;
-    var s = findStock(stockId);
+  function askReportComment(pid, cid) {
+    var c = findComment(pid, cid); if (!c) return;
+    var p = findProfile(pid);
     var cut = Array.from(c.text).slice(0, 40).join('');
     askConfirm({
       title: '한마디 신고',
@@ -2322,33 +2333,33 @@
       danger: true,
       onOk: function () {
         c.reported = true;
-        state.reports.push({ at: Date.now(), id: stockId, name: s ? displayName(s) : '', reason: '친구 한마디 신고', detail: Array.from(c.text).slice(0, 60).join('') });
+        state.reports.push({ at: Date.now(), id: pid, name: p ? displayName(p) : '', reason: '친구 한마디 신고', detail: Array.from(c.text).slice(0, 60).join('') });
         if (state.reports.length > 200) state.reports = state.reports.slice(-200);
         saveState();
-        renderComments(stockId);
+        renderComments(pid);
         showToast('한마디 신고가 접수되었어요. 검토 후 조치됩니다.');
       }
     });
   }
-  function askDeleteComment(stockId, cid) {
-    var c = findComment(stockId, cid); if (!c || !c.mine) return;
+  function askDeleteComment(pid, cid) {
+    var c = findComment(pid, cid); if (!c || !c.mine) return;
     askConfirm({
       title: '내 한마디 삭제',
       desc: '내가 남긴 한마디를 삭제할까요? 삭제한 한마디는 되돌릴 수 없어요.',
       okText: '삭제',
       danger: true,
       onOk: function () {
-        state.comments[stockId] = getComments(stockId).filter(function (x) { return x.id !== cid; });
-        if (!state.comments[stockId].length) delete state.comments[stockId];
+        state.comments[pid] = getComments(pid).filter(function (x) { return x.id !== cid; });
+        if (!state.comments[pid].length) delete state.comments[pid];
         saveState();
-        renderComments(stockId);
+        renderComments(pid);
         showToast('한마디를 삭제했어요');
       }
     });
   }
 
   /* ══════════════════════════════════════════════
-     v3 — 동창회 모임 만들기 / 입장
+     동창회 모임 만들기 / 입장
      ══════════════════════════════════════════════ */
   function setGroupError(which, msg) {
     var box = which === 'join' ? el.groupError2 : el.groupError;
@@ -2398,7 +2409,7 @@
   }
   function renderJoinList() {
     if (!el.groupJoinList) return;
-    var mine = getUserStock();
+    var mine = getUserProfile();
     var myGid = mine && mine.groupId ? mine.groupId : null;
     el.groupJoinList.innerHTML = state.groups.map(function (g) {
       var n = groupMembers(g.id).length;
@@ -2426,35 +2437,37 @@
   function joinGroup(gid) {
     var g = findGroupById(gid);
     if (!g) return;
-    var mine = getUserStock();
+    var mine = getUserProfile();
     closeModal('groupModal');
     if (!mine) {
       state.pendingGroupId = gid;
+      activeGroupId = gid;
       saveState();
       renderGroups();
-      showToast('모임에 입장 준비 완료 · ‘나도 상장하기’로 상장하면 이 모임에 소속돼요');
+      showToast('모임 입장 준비 완료 · ‘내 프로필 등록’을 하면 이 모임에 소속돼요');
       setTimeout(function () { openIpo(); }, 280);
       return;
     }
     mine.groupId = gid;
     state.pendingGroupId = null;
+    activeGroupId = gid;
     saveState();
-    renderGroups();
-    showToast(groupName(g) + ' 모임에 입장했어요 · 내 종목이 소속됐어요');
+    renderAll();
+    showToast(groupName(g) + ' 모임에 입장했어요 · 내 프로필이 소속됐어요');
   }
   function leaveGroup(gid) {
     var g = findGroupById(gid);
     if (!g) return;
     askConfirm({
       title: '모임 나가기',
-      desc: '‘' + groupTitle(g) + '’ 모임에서 내 종목 연결을 해제해요. 모임과 다른 친구들은 그대로 남아 있어요.',
+      desc: '‘' + groupTitle(g) + '’ 모임에서 내 프로필 연결을 해제해요. 모임과 다른 친구들은 그대로 남아 있어요.',
       okText: '나가기',
       danger: true,
       onOk: function () {
-        var mine = getUserStock();
+        var mine = getUserProfile();
         if (mine && mine.groupId === gid) mine.groupId = null;
         saveState();
-        renderGroups();
+        renderAll();
         showToast('모임 연결을 해제했어요');
       }
     });
@@ -2490,32 +2503,36 @@
   }
 
   /* ══════════════════════════════════════════════
-     v3 — 단톡방 공유 카드 (모임 랭킹 카드 PNG 1080×1350 + QR)
+     단톡방 공유 카드 (모임 랭킹 카드 PNG 1080×1350 + QR)
      ══════════════════════════════════════════════ */
   function groupShareUrlFor(g) {
     return SITE_BASE + '?g=' + encodeURIComponent(g.id);
   }
   function groupShareText(g) {
-    return groupTitle(g) + ' — 우리 모임 랭킹 | STAR Stock 동창회 가상 응원 게임';
+    return groupTitle(g) + ' — 우리 모임 랭킹 | STAR Stock 동창회 응원 게임';
   }
   function drawGroupCard(cv, g, logo, dark) {
     var W = 1080, H = 1350;
     var ctx = cv.getContext('2d');
     var P = dark ? {
       page: '#0B0E14', card: '#151C2A', card2: '#1E2739', line: '#2A374F', text: '#F3F5F9', text2: '#C2CBD9',
-      muted: '#8B97AB', accent: '#FFD45C', up: '#FF5A66', down: '#4C9DFF', flat: '#8B97AB',
+      muted: '#8B97AB', accent: '#FFD45C',
       mvpBg: 'rgba(255,212,92,0.16)', mvpInk: '#FFD45C',
       medal: ['#FFD45C', '#C7CFD9', '#E0A170'], medalInk: ['#241500', '#1A2230', '#2B1A0B'],
-      stroke: 'rgba(255,255,255,0.14)', topStroke: 'rgba(255,212,92,0.45)'
+      stroke: 'rgba(255,255,255,0.14)', topStroke: 'rgba(255,212,92,0.45)',
+      tileOnBg: 'rgba(255,212,92,0.14)', tileOnLine: 'rgba(255,212,92,0.55)', tileOffBg: 'rgba(255,255,255,0.04)', tileOffLine: 'rgba(255,255,255,0.10)'
     } : {
       page: '#F2F4F6', card: '#FFFFFF', card2: '#F2F4F6', line: '#E5E8EB', text: '#191F28', text2: '#4E5968',
-      muted: '#8B95A1', accent: '#3182F6', up: '#F04452', down: '#3182F6', flat: '#8B95A1',
+      muted: '#8B95A1', accent: '#3182F6',
       mvpBg: 'rgba(242,169,59,0.18)', mvpInk: '#A45E00',
       medal: ['#F2B233', '#B9C3D0', '#D08A4A'], medalInk: ['#3A2600', '#1A2230', '#FFFFFF'],
-      stroke: 'rgba(25,31,40,0.12)', topStroke: 'rgba(242,169,59,0.55)'
+      stroke: 'rgba(25,31,40,0.12)', topStroke: 'rgba(242,169,59,0.55)',
+      tileOnBg: 'rgba(242,169,59,0.16)', tileOnLine: 'rgba(232,150,42,0.55)', tileOffBg: 'rgba(25,31,40,0.03)', tileOffLine: 'rgba(25,31,40,0.10)'
     };
     var board = groupBoard(g);
     var top3 = board.members.slice(0, 3);
+    var memIds = board.members.map(function (p) { return p.id; });
+    var ranks = getRanks();
 
     // 배경 + 메인 카드
     ctx.fillStyle = P.page; ctx.fillRect(0, 0, W, H);
@@ -2532,7 +2549,7 @@
     } else {
       cvRR(ctx, 92, 88, 88, 88, 26); ctx.fillStyle = '#101829'; ctx.fill();
       ctx.fillStyle = '#F9C34E'; ctx.font = '800 44px ' + CARD_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('SS', 136, 134);
+      ctx.fillText('SS', 136, 134); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     }
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.font = '800 44px ' + CARD_FONT;
@@ -2543,117 +2560,124 @@
     ctx.fillText('동창회 랭킹 · CLASS REUNION', 204, 180);
 
     ctx.font = '700 22px ' + CARD_FONT;
-    var gpTxt = '가상 게임';
+    var gpTxt = '무료 게임';
     var gpW = ctx.measureText(gpTxt).width + 32;
     cvPill(ctx, gpTxt, W - 92 - gpW, 106, { font: '700 22px ' + CARD_FONT, padX: 16, h: 46, bg: dark ? 'rgba(255,212,92,0.12)' : 'rgba(49,130,246,0.10)', stroke: dark ? 'rgba(255,212,92,0.4)' : 'rgba(49,130,246,0.3)', color: P.accent });
 
-    // 구분선
     ctx.beginPath(); ctx.moveTo(92, 216); ctx.lineTo(W - 92, 216); ctx.strokeStyle = P.line; ctx.lineWidth = 2; ctx.stroke();
 
-    // 모임 제목 · {학교명} {YYYY}년 졸업 ({YY}년생 · 빠른 {YY+1}년생)
+    // 모임 제목
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = P.accent; ctx.font = '800 26px ' + CARD_FONT;
-    ctx.fillText('우리 모임 랭킹', 92, 272);
+    ctx.fillText('우리 모임 랭킹', 92, 270);
     var line1 = groupName(g);
-    var l1Px = cvFitPx(ctx, line1, W - 184, '800', 68, 40);
+    var l1Px = cvFitPx(ctx, line1, W - 184, '800', 66, 40);
     ctx.fillStyle = P.text; ctx.font = '800 ' + l1Px + 'px ' + CARD_FONT;
-    ctx.fillText(line1, 92, 356);
+    ctx.fillText(line1, 92, 350);
     var line2 = '(' + birthLabel(g) + ')';
-    var l2Px = cvFitPx(ctx, line2, W - 184, '800', 50, 32);
+    var l2Px = cvFitPx(ctx, line2, W - 184, '800', 48, 32);
     ctx.fillStyle = P.accent; ctx.font = '800 ' + l2Px + 'px ' + CARD_FONT;
-    ctx.fillText(line2, 92, 428);
+    ctx.fillText(line2, 92, 418);
 
     // 모임 인원 · 주간 MVP 필
-    var cx = 92, cy = 462;
-    cx += cvPill(ctx, '모임 ' + board.members.length + '명', cx, cy, { font: '700 24px ' + CARD_FONT, padX: 16, h: 46, bg: P.card2, stroke: P.line, color: P.text2 }) + 10;
-    if (board.mvpId) {
-      var mv = findStock(board.mvpId);
-      var mvTxt = '주간 MVP ' + displayName(mv) + '  ' + (board.mvpWeek > 0 ? '▲ ' : board.mvpWeek < 0 ? '▼ ' : '– ') + Math.abs(board.mvpWeek).toFixed(2) + '%';
-      cvPill(ctx, mvTxt, cx, cy, { font: '800 24px ' + CARD_FONT, padX: 16, h: 46, bg: P.mvpBg, color: P.mvpInk });
+    var cx = 92, cy = 450;
+    cx += cvPill(ctx, '모임 ' + board.members.length + '명', cx, cy, { font: '700 24px ' + CARD_FONT, padX: 16, h: 44, bg: P.card2, stroke: P.line, color: P.text2 }) + 10;
+    if (board.mvpId && board.mvpCount > 0) {
+      var mv = findProfile(board.mvpId);
+      var mvTxt = '주간 MVP ' + displayShort(mv) + ' · 이번 주 ' + fmt(board.mvpCount) + '응원';
+      cvPill(ctx, mvTxt, cx, cy, { font: '800 24px ' + CARD_FONT, padX: 16, h: 44, bg: P.mvpBg, color: P.mvpInk });
     }
 
-    // TOP 3 랭킹
-    if (!top3.length) {
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = P.muted; ctx.font = '700 30px ' + CARD_FONT;
-      ctx.fillText('아직 이 모임에 소속된 종목이 없어요', 92, 600);
-    }
+    // TOP 3
     for (var i = 0; i < 3; i++) {
-      var y = 552 + i * 150;
-      var s = top3[i];
-      cvRR(ctx, 92, y, W - 184, 132, 30);
+      var y = 524 + i * 122;
+      var p = top3[i];
+      cvRR(ctx, 92, y, W - 184, 108, 28);
       ctx.fillStyle = P.card2; ctx.fill();
       if (i === 0) { ctx.strokeStyle = P.topStroke; ctx.lineWidth = 2; ctx.stroke(); }
-      if (!s) {
+      if (!p) {
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.fillStyle = P.muted; ctx.font = '700 28px ' + CARD_FONT;
-        ctx.fillText((i + 1) + '위 · 아직 순위가 없어요', 130, y + 68);
+        ctx.fillText((i + 1) + '위 · 아직 순위가 없어요', 130, y + 56);
         ctx.textBaseline = 'alphabetic';
         continue;
       }
-      var nm = displayName(s);
-      var chg = changePct(s), cls = clsOf(chg);
-      var col = cls === 'up' ? P.up : cls === 'down' ? P.down : P.flat;
-      // 순위 원
-      ctx.beginPath(); ctx.arc(160, y + 66, 34, 0, Math.PI * 2);
+      var nm = displayName(p);
+      ctx.beginPath(); ctx.arc(156, y + 54, 30, 0, Math.PI * 2);
       ctx.fillStyle = P.medal[i]; ctx.fill();
-      ctx.fillStyle = P.medalInk[i]; ctx.font = '800 36px ' + CARD_FONT;
+      ctx.fillStyle = P.medalInk[i]; ctx.font = '800 32px ' + CARD_FONT;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(i + 1), 160, y + 68);
-      // 아바타
-      var hue = hueOf(nm);
-      var ag = ctx.createLinearGradient(214, y + 24, 298, y + 108);
-      ag.addColorStop(0, 'hsl(' + hue + ' 62% 48%)'); ag.addColorStop(1, 'hsl(' + ((hue + 34) % 360) + ' 60% 36%)');
-      cvRR(ctx, 214, y + 24, 84, 84, 26); ctx.fillStyle = ag; ctx.fill();
-      ctx.fillStyle = '#FFFFFF'; ctx.font = '800 40px ' + CARD_FONT;
-      ctx.fillText(firstChar(nm), 256, y + 68);
-      // 이름
+      ctx.fillText(String(i + 1), 156, y + 56);
+      cvAvatarSquare(ctx, nm, 200, y + 16, 76, 24);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      var nPx = cvFitPx(ctx, nm, 300, '800', 38, 24);
+      var nPx = cvFitPx(ctx, nm, 320, '800', 36, 22);
       ctx.fillStyle = P.text; ctx.font = '800 ' + nPx + 'px ' + CARD_FONT;
-      ctx.fillText(nm, 322, y + 66);
+      ctx.fillText(nm, 300, y + 54);
       var nW = ctx.measureText(nm).width;
-      if (board.mvpId === s.id) {
-        cvPill(ctx, 'MVP', 322 + nW + 12, y + 30, { font: '800 22px ' + CARD_FONT, padX: 12, h: 40, bg: P.mvpBg, color: P.mvpInk });
+      if (board.mvpId === p.id && board.mvpCount > 0) {
+        cvPill(ctx, 'MVP', 300 + nW + 12, y + 22, { font: '800 22px ' + CARD_FONT, padX: 12, h: 40, bg: P.mvpBg, color: P.mvpInk });
       }
-      // 서브
-      ctx.fillStyle = P.muted; ctx.font = '700 24px ' + CARD_FONT;
-      ctx.fillText('모임 ' + (i + 1) + '위 · 주간 ' + fmtPct(weekChg(s)), 322, y + 104);
-      // 가격 (우측 정렬)
+      ctx.fillStyle = P.muted; ctx.font = '700 23px ' + CARD_FONT;
+      ctx.fillText('모임 ' + (i + 1) + '위 · 이번 주 ' + fmt(weekCountOf(p)) + '응원', 300, y + 88);
       ctx.textAlign = 'right';
       ctx.fillStyle = P.text; ctx.font = '800 38px ' + CARD_FONT;
-      ctx.fillText(fmt(s.price) + ' P', W - 122, y + 66);
-      ctx.fillStyle = col; ctx.font = '800 26px ' + CARD_FONT;
-      ctx.fillText(arrowOf(cls) + ' ' + fmtPct(chg), W - 122, y + 104);
+      ctx.fillText(fmt(p.score) + '점', W - 122, y + 54);
+      ctx.fillStyle = P.accent; ctx.font = '800 24px ' + CARD_FONT;
+      ctx.fillText('전체 ' + (ranks.get(p.id) || (i + 1)) + '위', W - 122, y + 88);
     }
 
-    // 하단 정보
+    // 추억 타이틀 1위 밴드
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = P.text; ctx.font = '800 30px ' + CARD_FONT;
-    ctx.fillText('실제 금융상품 아님 · 무료 응원 게임', 92, 1052);
-    ctx.fillStyle = P.muted; ctx.font = '600 24px ' + CARD_FONT;
-    ctx.fillText('현금 환전 불가 · 실제 주식·금융상품 아님', 92, 1094);
+    ctx.fillStyle = P.accent; ctx.font = '800 26px ' + CARD_FONT;
+    ctx.fillText('추억 타이틀 4종 1위', 92, 920);
+    var tGap = 12, tW = Math.floor((W - 184 - tGap * 3) / 4), tY = 934, tH = 100;
+    TITLES.forEach(function (t, i) {
+      var tx = 92 + i * (tW + tGap);
+      var l = titleLeader(t.key, memIds);
+      var has = !!(l && l.count > 0);
+      var lp = has ? findProfile(l.id) : null;
+      cvRR(ctx, tx, tY, tW, tH, 22);
+      ctx.fillStyle = has ? P.tileOnBg : P.tileOffBg; ctx.fill();
+      ctx.strokeStyle = has ? P.tileOnLine : P.tileOffLine; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '700 30px ' + CARD_FONT;
+      ctx.fillStyle = has ? P.text : P.muted;
+      ctx.fillText(t.emoji + ' ' + t.name, tx + tW / 2, tY + 28);
+      var lPx = cvFitPx(ctx, has ? displayShort(lp) : '아직 투표 전', tW - 20, '800', 24, 15);
+      ctx.font = '800 ' + lPx + 'px ' + CARD_FONT;
+      ctx.fillStyle = has ? P.text : P.muted;
+      ctx.fillText(has ? displayShort(lp) : '아직 투표 전', tx + tW / 2, tY + 60);
+      ctx.font = '700 20px ' + CARD_FONT;
+      ctx.fillStyle = has ? P.accent : P.muted;
+      ctx.fillText(has ? fmt(l.count) + '표' : '—', tx + tW / 2, tY + 84);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    });
+
+    // 하단 정보 (좌측)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = P.text2; ctx.font = '700 24px ' + CARD_FONT;
-    ctx.fillText('초대 코드', 92, 1152);
+    ctx.fillText('초대 코드', 92, 1116);
     var codeW = ctx.measureText('초대 코드').width;
     ctx.fillStyle = P.text; ctx.font = '800 30px ' + CARD_FONT;
-    ctx.fillText(g.code, 92 + codeW + 12, 1154);
+    ctx.fillText(g.code, 92 + codeW + 12, 1118);
     var urlTxt = '86inho-arch.github.io/star-stock/?g=' + g.id;
     var uPx = cvFitPx(ctx, urlTxt, 640, '600', 23, 14);
     ctx.fillStyle = P.muted; ctx.font = '600 ' + uPx + 'px ' + CARD_FONT;
-    ctx.fillText(urlTxt, 92, 1200);
-    ctx.fillStyle = P.accent; ctx.font = '800 24px ' + CARD_FONT;
-    ctx.fillText('QR 스캔으로 우리 모임 바로 입장', 92, 1250);
-    ctx.fillStyle = P.muted; ctx.font = '600 21px ' + CARD_FONT;
-    ctx.fillText('STAR Stock · 동창회 에디션 · CLASS OF FRIENDS', 92, 1286);
+    ctx.fillText(urlTxt, 92, 1162);
+    ctx.fillStyle = P.text; ctx.font = '800 27px ' + CARD_FONT;
+    ctx.fillText('무료 동창회 응원 게임', 92, 1214);
+    ctx.fillStyle = P.muted; ctx.font = '600 22px ' + CARD_FONT;
+    ctx.fillText('현금 환전 불가 · 본인 직접 등록 · 초기 프로필은 가상 인물', 92, 1250);
+    ctx.fillStyle = P.accent; ctx.font = '800 23px ' + CARD_FONT;
+    ctx.fillText('QR 스캔으로 우리 모임 바로 입장', 92, 1288);
 
-    // QR 코드 (우측 하단 · 실제 스캔 가능 · 외부 CDN 없음)
-    var qrBox = 220, qrX = W - 92 - qrBox, qrY = 1010;
+    // QR 코드 (우측 하단 · 실제 스캔 가능)
+    var qrBox = 196, qrX = W - 92 - qrBox, qrY = 1052;
     if (window.StarQR) window.StarQR.draw(ctx, groupShareUrlFor(g), qrX, qrY, qrBox);
     cvRR(ctx, qrX + 1, qrY + 1, qrBox - 2, qrBox - 2, 16);
     ctx.strokeStyle = P.stroke; ctx.lineWidth = 2; ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = P.muted; ctx.font = '700 21px ' + CARD_FONT;
-    ctx.fillText('QR 스캔으로 입장', qrX + qrBox / 2, qrY + qrBox + 26);
+    ctx.textAlign = 'center'; ctx.fillStyle = P.muted; ctx.font = '700 20px ' + CARD_FONT;
+    ctx.fillText('QR 스캔으로 입장', qrX + qrBox / 2, qrY + qrBox + 24);
   }
 
   function buildGroupCard(g, noLogo, dark) {
@@ -2696,7 +2720,12 @@
   }
   function fallbackGroupCardShare(g) {
     copyText(groupShareText(g) + '\n' + groupShareUrlFor(g)).then(function (ok) {
-      showToast(ok ? '모임 링크를 복사했어요 · 단톡방에 붙여 넣어 보세요' : '이 브라우저는 파일 공유 미지원 · PNG 저장을 이용해 주세요', ok ? '' : 'warn');
+      if (ok) {
+        var newly = markMission('cardShare');
+        showToast(newly ? '모임 링크를 복사했어요 · 오늘 미션 달성 (+1,500 P 받기)' : '모임 링크를 복사했어요 · 단톡방에 붙여 넣어 보세요');
+      } else {
+        showToast('이 브라우저는 파일 공유 미지원 · PNG 저장을 이용해 주세요', 'warn');
+      }
     });
   }
   function shareGroupCard() {
@@ -2708,7 +2737,8 @@
         var file = new File([blob], 'star-stock-group-' + g.id + '.png', { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: groupName(g) + ' · STAR Stock', text: groupShareText(g) }).then(function () {
-            showToast('모임 랭킹 카드를 공유했어요');
+            var newly = markMission('cardShare');
+            showToast(newly ? '모임 랭킹 카드를 공유했어요 · 오늘 미션 달성 (+1,500 P 받기)' : '모임 랭킹 카드를 공유했어요');
           }).catch(function (err) {
             if (err && err.name === 'AbortError') return;
             fallbackGroupCardShare(g);
@@ -2724,7 +2754,7 @@
   function askReset() {
     askConfirm({
       title: '데모 초기화',
-      desc: '모든 거래 내역·보유 종목·직접 등록한 프로필·상점 구매/장착 기록·신고 기록이 삭제되고, 100,000 P의 초기 상태로 돌아갑니다.',
+      desc: '모든 응원·타이틀 투표·내 응원 내역·직접 등록한 프로필·상점 구매/장착 기록·신고 기록이 삭제되고, 100,000 P의 초기 상태로 돌아갑니다.',
       okText: '초기화',
       danger: true,
       onOk: resetAll
@@ -2734,69 +2764,19 @@
     state = createInitialState();
     try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_KEY); } catch (e) { }
     saveState();
-    tickerSig = '';
     lastUpdate = Date.now();
-    newFilter = 'all';
+    rankFilter = 'all';
+    activeTab = 'group';
+    activeGroupId = null;
     if (el.filterChips) el.filterChips.querySelectorAll('.chip-btn').forEach(function (b) { var on = b.dataset.filter === 'all'; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    el.searchInput.value = ''; searchQuery = ''; el.searchClear.hidden = true;
+    if (el.tabs) el.tabs.querySelectorAll('.tab').forEach(function (t) { var on = t.dataset.tab === 'group'; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
     closeAllModals();
     renderAll();
-    updateLiveUI();
-    startTicker();
     showToast('초기화되었습니다. 100,000 P로 새로 시작해요');
   }
 
-  /* ─────────── 실시간 시세 루프 ─────────── */
-  function startTicker() {
-    stopTicker();
-    if (!state.settings.live) return;
-    tickTimer = setInterval(doTick, TICK_MS);
-  }
-  function stopTicker() {
-    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
-  }
-  function updateLiveUI() {
-    var live = !!state.settings.live;
-    el.tickerCard.classList.toggle('paused', !live);
-    el.liveText.textContent = live ? '실시간 시세' : '시세 일시정지';
-    el.btnPause.textContent = live ? '일시정지' : '재생';
-    el.btnPause.setAttribute('aria-pressed', String(!live));
-  }
-  function toggleLive() {
-    state.settings.live = !state.settings.live;
-    saveState();
-    updateLiveUI();
-    if (state.settings.live) startTicker(); else stopTicker();
-    showToast(state.settings.live ? '실시간 시세를 다시 켰어요' : '실시간 시세를 일시정지했어요');
-  }
-  function doTick() {
-    if (!state.settings.live) return;
-    if (document.hidden) return;
-    var pool = state.stocks.slice();
-    if (!pool.length) return;
-    var count = Math.random() < 0.35 ? 2 : 1;
-    var picked = [];
-    for (var k = 0; k < count && pool.length; k++) {
-      var idx = Math.floor(Math.random() * pool.length);
-      picked.push(pool.splice(idx, 1)[0]);
-    }
-    picked.forEach(function (s) {
-      var r = Math.random() - 0.5;
-      var delta = r * 0.016;           // ±0.8%
-      if (Math.random() < 0.14) delta *= 2.1;   // 가끔 큰 틱
-      var np = Math.round(s.price * (1 + delta));
-      if (np === s.price) np = s.price + (delta >= 0 ? 1 : -1);
-      setStockPrice(s, Math.max(100, np));
-    });
-    lastUpdate = Date.now();
-    saveState();
-    renderHeader();
-    renderTicker();
-    renderList();
-    if (activeTab === 'group') renderGroups();
-    if (detail) updateDetailLive();
-  }
-
-  /* ─────────── 부스트 카운트다운 ─────────── */
+  /* ─────────── 시계 (상단 노출 카운트다운) ─────────── */
   function refreshBoostClocks() {
     var sh = getShop();
     var now = Date.now();
@@ -2804,7 +2784,7 @@
       sh.boostUntil = 0;
       saveState();
       renderAll();
-      showToast('상단 부스트 24시간이 종료되었어요', 'warn');
+      showToast('24h 상단 노출이 종료되었어요', 'warn');
       return;
     }
     var nodes = document.querySelectorAll('.boost-clock');
@@ -2818,41 +2798,58 @@
     clockTimer = setInterval(refreshBoostClocks, 1000);
   }
 
-  /* ─────────── 전체 렌더 ─────────── */
+  /* ─────────── 화면 렌더 ─────────── */
+  function renderMain() {
+    var isGroup = activeTab === 'group';
+    var isAll = activeTab === 'all';
+    var isMy = activeTab === 'mycheers';
+    var isShop = activeTab === 'shop';
+    el.searchBox.hidden = !isAll;
+    el.filterChips.hidden = !isAll;
+    el.listHead.hidden = !isAll;
+    el.profileList.hidden = !isAll;
+    el.emptyState.hidden = true;
+    el.groupPanel.hidden = !isGroup;
+    el.myCheersPanel.hidden = !isMy;
+    el.shopPanel.hidden = !isShop;
+    el.adSlot.hidden = !isAll;
+    if (isAll) {
+      renderBoostBanner();
+      renderProfileList();
+    } else {
+      el.boostBanner.hidden = true;
+      el.boostBanner.innerHTML = '';
+    }
+    if (isGroup) renderGroups();
+    if (isMy) renderMyCheers();
+    if (isShop) renderShop();
+  }
+
   function renderAll() {
     renderHeader();
-    renderTicker();
-    renderList();
     renderDaily();
-    if (activeTab === 'shop') renderShop();
-    if (activeTab === 'group') renderGroups();
+    renderMain();
     if (detail) updateDetailLive();
   }
 
   /* ─────────── 이벤트 바인딩 ─────────── */
   function cacheEls() {
     el.totalAssets = $('totalAssets');
-    el.returnBadge = $('returnBadge');
     el.cashVal = $('cashVal');
+    el.cheerBadge = $('cheerBadge');
     el.btnNotice = $('btnNotice');
     el.btnNotice2 = $('btnNotice2');
     el.btnIpo = $('btnIpo');
     el.btnReset = $('btnReset');
-    el.tickerCard = $('tickerCard');
-    el.tickerTrack = $('tickerTrack');
-    el.liveText = $('liveText');
-    el.marketBreadth = $('marketBreadth');
-    el.btnPause = $('btnPause');
     el.searchInput = $('searchInput');
     el.searchClear = $('searchClear');
     el.searchBox = $('searchBox');
     el.tabs = $('tabs');
-    el.portfolioSummary = $('portfolioSummary');
     el.boostBanner = $('boostBanner');
     el.listHead = $('listHead');
     el.listTitle = $('listTitle');
     el.listMeta = $('listMeta');
-    el.stockList = $('stockList');
+    el.profileList = $('profileList');
     el.emptyState = $('emptyState');
     el.adSlot = $('adSlot');
     el.toast = $('toast');
@@ -2864,6 +2861,8 @@
     el.streakTrack = $('streakTrack'); el.dailyAttendBtn = $('dailyAttendBtn');
     el.dailyAttendNote = $('dailyAttendNote'); el.missionList = $('missionList');
 
+    el.myCheersPanel = $('myCheersPanel');
+
     el.shopPanel = $('shopPanel');
     el.shopBalance = $('shopBalance');
     el.shopPreview = $('shopPreview');
@@ -2874,17 +2873,13 @@
     el.dAvatar = $('dAvatar'); el.dName = $('dName'); el.dCat = $('dCat'); el.dBadges = $('dBadges');
     el.dBio = $('dBio'); el.dMeta = $('dMeta');
     el.dPrice = $('dPrice'); el.dChg = $('dChg'); el.dHold = $('dHold');
-    el.periodTabs = $('periodTabs'); el.chartStage = $('chartStage'); el.dChart = $('dChart');
-    el.chartCross = $('chartCross'); el.chartDot = $('chartDot'); el.chartTip = $('chartTip');
-    el.axL = $('axL'); el.axM = $('axM'); el.axR = $('axR');
-    el.sideTabs = $('sideTabs'); el.qtyInput = $('qtyInput'); el.quickBtns = $('quickBtns');
-    el.estAmountLabel = $('estAmountLabel'); el.estAmountVal = $('estAmountVal');
-    el.estAvailLabel = $('estAvailLabel'); el.estAvailVal = $('estAvailVal');
-    el.estAfterLabel = $('estAfterLabel'); el.estAfterVal = $('estAfterVal');
-    el.impactText = $('impactText'); el.tradeMsg = $('tradeMsg'); el.tradeBtn = $('tradeBtn');
+    el.titleGrid = $('titleGrid'); el.acquireGrid = $('acquireGrid'); el.acquireSub = $('acquireSub');
+    el.weekBars = $('weekBars'); el.weekSub = $('weekSub');
+    el.myCheerInfo = $('myCheerInfo');
+    el.btnCheer10 = $('btnCheer10'); el.btnCheer100 = $('btnCheer100'); el.btnCheerCancel = $('btnCheerCancel');
+    el.cheerMsg = $('cheerMsg');
     el.btnCard = $('btnCard'); el.btnShare = $('btnShare'); el.btnReport = $('btnReport'); el.btnDelist = $('btnDelist');
     el.btnEditProfile = $('btnEditProfile');
-    el.btnCheerGift = $('btnCheerGift');
 
     el.ipoRealName = $('ipoRealName'); el.ipoAlias = $('ipoAlias'); el.ipoAliasCount = $('ipoAliasCount');
     el.ipoMask = $('ipoMask'); el.ipoPreview = $('ipoPreview');
@@ -2904,10 +2899,10 @@
     el.confirmTitle = $('confirmTitle'); el.confirmDesc = $('confirmDesc');
     el.confirmOk = $('confirmOk'); el.confirmCancel = $('confirmCancel');
 
-    // v3 — 테마 토글 · 필터 칩 · 동창회 · 친구 한마디
     el.btnTheme = $('btnTheme'); el.themeIco = $('themeIco');
     el.filterChips = $('filterChips');
-    el.groupPanel = $('groupPanel'); el.groupList = $('groupList'); el.btnGroupCreate = $('btnGroupCreate');
+    el.groupPanel = $('groupPanel'); el.groupList = $('groupList'); el.groupPick = $('groupPick');
+    el.groupCount = $('groupCount'); el.btnGroupCreate = $('btnGroupCreate'); el.btnGroupJoin = $('btnGroupJoin');
     el.groupModal = $('groupModal'); el.groupModalTitle = $('groupModalTitle');
     el.groupModeTabs = $('groupModeTabs'); el.groupCreatePane = $('groupCreatePane'); el.groupJoinPane = $('groupJoinPane');
     el.schoolTypeTabs = $('schoolTypeTabs'); el.schoolTypeHint = $('schoolTypeHint');
@@ -2930,9 +2925,7 @@
       t.classList.toggle('active', on);
       t.setAttribute('aria-selected', String(on));
     });
-    renderList();
-    if (activeTab === 'shop') renderShop();
-    if (activeTab === 'group') renderGroups();
+    renderMain();
   }
 
   function bindEvents() {
@@ -2941,102 +2934,116 @@
     el.btnNotice2.addEventListener('click', function () { openModal('noticeModal'); });
     el.btnIpo.addEventListener('click', openIpo);
     el.btnReset.addEventListener('click', askReset);
-    el.btnPause.addEventListener('click', toggleLive);
+    el.btnTheme.addEventListener('click', toggleTheme);
 
-    // v3 — 라이트 / 다크 토글
-    if (el.btnTheme) el.btnTheme.addEventListener('click', toggleTheme);
+    // 전체 랭킹 필터 칩 (전체 · 신규 합류 · 내 프로필)
+    el.filterChips.addEventListener('click', function (e) {
+      var b = e.target.closest('.chip-btn');
+      if (!b) return;
+      rankFilter = b.dataset.filter || 'all';
+      Array.prototype.forEach.call(el.filterChips.querySelectorAll('.chip-btn'), function (t) {
+        var on = t === b;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-pressed', String(on));
+      });
+      renderProfileList();
+    });
 
-    // v3 — 전체 랭킹 내 필터 칩 (신규 상장 · 내 등록)
-    if (el.filterChips) {
-      el.filterChips.addEventListener('click', function (e) {
-        var b = e.target.closest('.chip-btn');
-        if (!b) return;
-        newFilter = b.dataset.filter || 'all';
-        Array.prototype.forEach.call(el.filterChips.querySelectorAll('.chip-btn'), function (t) {
-          var on = t === b;
-          t.classList.toggle('active', on);
-          t.setAttribute('aria-pressed', String(on));
-        });
-        renderList();
-      });
-    }
+    // 모임 만들기 / 입장 버튼
+    el.btnGroupCreate.addEventListener('click', function () { openGroupModal('create'); });
+    el.btnGroupJoin.addEventListener('click', function () { openGroupModal('join'); });
 
-    // v3 — 동창회 모임 보드
-    if (el.btnGroupCreate) el.btnGroupCreate.addEventListener('click', function () { openGroupModal('create'); });
-    if (el.groupPanel) {
-      el.groupPanel.addEventListener('click', function (e) {
-        var cardBtn = e.target.closest('[data-group-card]');
-        if (cardBtn) { openGroupCard(cardBtn.dataset.groupCard); return; }
-        var joinBtn = e.target.closest('[data-group-join]');
-        if (joinBtn) { joinGroup(joinBtn.dataset.groupJoin); return; }
-        var leaveBtn = e.target.closest('[data-group-leave]');
-        if (leaveBtn) { leaveGroup(leaveBtn.dataset.groupLeave); return; }
-        var gr = e.target.closest('.grow');
-        if (gr && gr.dataset.id) openDetail(gr.dataset.id);
-      });
-      el.groupPanel.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        var gr = e.target.closest('.grow');
-        if (gr && gr.dataset.id) { e.preventDefault(); openDetail(gr.dataset.id); }
-      });
-    }
+    // 모임 선택 칩
+    el.groupPick.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pick-group]');
+      if (!b) return;
+      activeGroupId = b.dataset.pickGroup;
+      saveState();
+      renderGroups();
+    });
 
-    // v3 — 모임 만들기 / 입장 모달
-    if (el.groupModeTabs) {
-      el.groupModeTabs.addEventListener('click', function (e) {
-        var b = e.target.closest('.seg-btn');
-        if (!b) return;
-        groupMode = b.dataset.gmode === 'join' ? 'join' : 'create';
-        setGroupError('create', ''); setGroupError('join', '');
-        syncGroupModeUi();
-        if (groupMode === 'join') renderJoinList();
-      });
-    }
-    if (el.schoolTypeTabs) {
-      el.schoolTypeTabs.addEventListener('click', function (e) {
-        var b = e.target.closest('.seg-btn');
-        if (!b) return;
-        newGroupType = b.dataset.stype || '고';
-        syncSchoolTypeTabs();
-        updateGroupPreview();
-        setGroupError('create', '');
-      });
-    }
-    if (el.groupSchool) el.groupSchool.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
-    if (el.groupGradYear) el.groupGradYear.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
-    if (el.groupCreateSubmit) el.groupCreateSubmit.addEventListener('click', submitGroupCreate);
-    if (el.groupJoinList) {
-      el.groupJoinList.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-join-group]');
-        if (b) joinGroup(b.dataset.joinGroup);
-      });
-    }
-    if (el.groupCode) el.groupCode.addEventListener('input', function () { setGroupError('join', ''); });
-    if (el.groupJoinSubmit) el.groupJoinSubmit.addEventListener('click', submitGroupJoinByCode);
-    if (el.groupCode) el.groupCode.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitGroupJoinByCode(); } });
-    if (el.groupCardDownloadBtn) el.groupCardDownloadBtn.addEventListener('click', downloadGroupCard);
-    if (el.groupCardShareBtn) el.groupCardShareBtn.addEventListener('click', shareGroupCard);
+    // 동창회 모임 보드
+    el.groupPanel.addEventListener('click', function (e) {
+      var cardBtn = e.target.closest('[data-group-card]');
+      if (cardBtn) { openGroupCard(cardBtn.dataset.groupCard); return; }
+      var joinBtn = e.target.closest('[data-group-join]');
+      if (joinBtn) { joinGroup(joinBtn.dataset.groupJoin); return; }
+      var leaveBtn = e.target.closest('[data-group-leave]');
+      if (leaveBtn) { leaveGroup(leaveBtn.dataset.groupLeave); return; }
+      var openBtn = e.target.closest('[data-open]');
+      if (openBtn && openBtn.dataset.open) { openDetail(openBtn.dataset.open); return; }
+      var gr = e.target.closest('.grow');
+      if (gr && gr.dataset.id) openDetail(gr.dataset.id);
+    });
+    el.groupPanel.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target.closest('.grow, .th-tile[data-open]');
+      if (!t) return;
+      var id = t.dataset.id || t.dataset.open;
+      if (id) { e.preventDefault(); openDetail(id); }
+    });
 
-    // v3 — 친구 한마디 (일촌평 댓글)
-    if (el.cmtSubmit) el.cmtSubmit.addEventListener('click', submitComment);
-    if (el.cmtInput) {
-      el.cmtInput.addEventListener('input', function () {
-        var n = Array.from((el.cmtInput.value || '').replace(/\s+/g, ' ').trim()).length;
-        el.cmtLen.textContent = String(n);
-        if (!el.cmtErr.hidden) setCmtError('');
-      });
-      el.cmtInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitComment(); } });
-    }
-    if (el.cmtAuthor) el.cmtAuthor.addEventListener('input', function () { if (!el.cmtErr.hidden) setCmtError(''); });
-    if (el.cmtList) {
-      el.cmtList.addEventListener('click', function (e) {
-        if (!detail) return;
-        var rep = e.target.closest('[data-cmt-report]');
-        if (rep) { askReportComment(detail.id, rep.dataset.cmtReport); return; }
-        var del = e.target.closest('[data-cmt-del]');
-        if (del) { askDeleteComment(detail.id, del.dataset.cmtDel); return; }
-      });
-    }
+    // 모임 만들기 / 입장 모달
+    el.groupModeTabs.addEventListener('click', function (e) {
+      var b = e.target.closest('.seg-btn');
+      if (!b) return;
+      groupMode = b.dataset.gmode === 'join' ? 'join' : 'create';
+      setGroupError('create', ''); setGroupError('join', '');
+      syncGroupModeUi();
+      if (groupMode === 'join') renderJoinList();
+    });
+    el.schoolTypeTabs.addEventListener('click', function (e) {
+      var b = e.target.closest('.seg-btn');
+      if (!b) return;
+      newGroupType = b.dataset.stype || '고';
+      syncSchoolTypeTabs();
+      updateGroupPreview();
+      setGroupError('create', '');
+    });
+    el.groupSchool.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
+    el.groupGradYear.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
+    el.groupCreateSubmit.addEventListener('click', submitGroupCreate);
+    el.groupJoinList.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-join-group]');
+      if (b) joinGroup(b.dataset.joinGroup);
+    });
+    el.groupCode.addEventListener('input', function () { setGroupError('join', ''); });
+    el.groupJoinSubmit.addEventListener('click', submitGroupJoinByCode);
+    el.groupCode.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitGroupJoinByCode(); } });
+    el.groupCardDownloadBtn.addEventListener('click', downloadGroupCard);
+    el.groupCardShareBtn.addEventListener('click', shareGroupCard);
+
+    // 내 응원 탭
+    el.myCheersPanel.addEventListener('click', function (e) {
+      var cancel = e.target.closest('[data-cheer-cancel]');
+      if (cancel) { cancelCheer(cancel.dataset.cheerCancel); return; }
+      var open = e.target.closest('[data-open]');
+      if (open && open.dataset.open) { openDetail(open.dataset.open); return; }
+      var item = e.target.closest('.mc-item');
+      if (item && item.dataset.id) openDetail(item.dataset.id);
+    });
+    el.myCheersPanel.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var item = e.target.closest('.mc-item');
+      if (item && item.dataset.id) { e.preventDefault(); openDetail(item.dataset.id); }
+    });
+
+    // 친구 한마디 (일촌평)
+    el.cmtSubmit.addEventListener('click', submitComment);
+    el.cmtInput.addEventListener('input', function () {
+      var n = Array.from((el.cmtInput.value || '').replace(/\s+/g, ' ').trim()).length;
+      el.cmtLen.textContent = String(n);
+      if (!el.cmtErr.hidden) setCmtError('');
+    });
+    el.cmtInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitComment(); } });
+    el.cmtAuthor.addEventListener('input', function () { if (!el.cmtErr.hidden) setCmtError(''); });
+    el.cmtList.addEventListener('click', function (e) {
+      if (!detail) return;
+      var rep = e.target.closest('[data-cmt-report]');
+      if (rep) { askReportComment(detail.id, rep.dataset.cmtReport); return; }
+      var del = e.target.closest('[data-cmt-del]');
+      if (del) { askDeleteComment(detail.id, del.dataset.cmtDel); return; }
+    });
 
     // 출석 체크 · 오늘의 미션
     el.btnAttend.addEventListener('click', function () {
@@ -3048,11 +3055,6 @@
     el.missionList.addEventListener('click', function (e) {
       var b = e.target.closest('[data-mission]');
       if (b) claimMission(b.dataset.mission);
-    });
-
-    // 응원 선물 (프로토타입 안내)
-    el.btnCheerGift.addEventListener('click', function () {
-      showToast('응원 선물은 정식 서버 연동 시 1일 한도 내 단방향 선물로 오픈 예정이에요 · 재전송·현금화 불가', 'warn');
     });
 
     // 공통: data-close / Esc
@@ -3087,7 +3089,7 @@
       else if (act === 'boost-stop') stopBoost();
     });
 
-    // 부스트 배너
+    // 상단 노출 배너
     el.boostBanner.addEventListener('click', function (e) {
       var b = e.target.closest('[data-boost-id]');
       if (b) openDetail(b.dataset.boostId);
@@ -3097,30 +3099,26 @@
     el.searchInput.addEventListener('input', function () {
       searchQuery = el.searchInput.value;
       el.searchClear.hidden = !searchQuery;
-      renderList();
+      renderProfileList();
     });
     el.searchClear.addEventListener('click', function () {
       el.searchInput.value = '';
       searchQuery = '';
       el.searchClear.hidden = true;
-      renderList();
+      renderProfileList();
       try { el.searchInput.focus(); } catch (e) { }
     });
 
-    // 리스트 / 티커 → 상세
-    el.stockList.addEventListener('click', function (e) {
+    // 전체 랭킹 목록 → 상세
+    el.profileList.addEventListener('click', function (e) {
       var row = e.target.closest('.row');
       if (row) openDetail(row.dataset.id);
     });
-    el.stockList.addEventListener('keydown', function (e) {
+    el.profileList.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         var row = e.target.closest('.row');
         if (row) { e.preventDefault(); openDetail(row.dataset.id); }
       }
-    });
-    el.tickerTrack.addEventListener('click', function (e) {
-      var it = e.target.closest('.tick-item');
-      if (it && it.dataset.id !== '__IDX__') openDetail(it.dataset.id);
     });
 
     // 빈 상태 버튼
@@ -3129,7 +3127,7 @@
       if (!b) return;
       var a = b.dataset.action;
       if (a === 'clear-search') {
-        el.searchInput.value = ''; searchQuery = ''; el.searchClear.hidden = true; renderList();
+        el.searchInput.value = ''; searchQuery = ''; el.searchClear.hidden = true; renderProfileList();
       } else if (a === 'ipo') {
         openIpo();
       } else if (a === 'goto') {
@@ -3138,87 +3136,30 @@
       }
     });
 
-    // 상세: 기간 탭
-    el.periodTabs.addEventListener('click', function (e) {
-      var b = e.target.closest('.ptab');
-      if (!b || !detail) return;
-      detail.period = b.dataset.period;
-      Array.prototype.forEach.call(el.periodTabs.querySelectorAll('.ptab'), function (t) {
-        var on = t === b;
-        t.classList.toggle('active', on);
-        t.setAttribute('aria-selected', String(on));
-      });
-      var s = findStock(detail.id); if (s) drawChart(s);
-    });
-
-    // 상세: 매수/매도 탭
-    el.sideTabs.addEventListener('click', function (e) {
-      var b = e.target.closest('.side-tab');
-      if (!b || !detail) return;
-      detail.side = b.dataset.side;
-      detail.qty = 1;
-      el.qtyInput.value = '1';
-      var s = findStock(detail.id); if (s) updateTradeUI(s);
-    });
-
-    // 상세: 수량 입력 / 스텝퍼 / 퀵 버튼
-    el.qtyInput.addEventListener('input', function () {
+    // 상세: 추억 타이틀 투표
+    el.titleGrid.addEventListener('click', function (e) {
       if (!detail) return;
-      var digits = el.qtyInput.value.replace(/[^0-9]/g, '').slice(0, 5);
-      if (el.qtyInput.value !== digits) el.qtyInput.value = digits;
-      detail.qty = digits === '' ? 0 : parseInt(digits, 10);
-      var s = findStock(detail.id); if (s) updateTradeUI(s);
-    });
-    el.qtyInput.addEventListener('blur', function () {
-      if (!detail) return;
-      if (el.qtyInput.value === '') { el.qtyInput.value = '0'; }
-    });
-    el.qtyInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); try { el.qtyInput.blur(); } catch (er) { } }
-    });
-    document.querySelectorAll('.qty-stepper [data-step]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (!detail) return;
-        setQty(detail.qty + Number(b.dataset.step));
-      });
-    });
-    el.quickBtns.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-q]');
-      if (!b || !detail) return;
-      var s = findStock(detail.id); if (!s) return;
-      var q = b.dataset.q;
-      if (q === 'max') {
-        if (detail.side === 'buy') {
-          var maxBuyQ = Math.floor(state.cash / s.price);
-          if (s.user) {
-            var ownedQ = state.holdings[s.id] ? state.holdings[s.id].qty : 0;
-            maxBuyQ = Math.min(maxBuyQ, Math.max(0, OWN_STOCK_BUY_CAP - ownedQ));
-          }
-          setQty(Math.min(9999, maxBuyQ));
-        } else { var h = state.holdings[s.id]; setQty(h ? h.qty : 0); }
-      } else {
-        setQty(detail.qty + Number(q));
-      }
+      var b = e.target.closest('[data-vote-title]');
+      if (!b) return;
+      voteTitle(b.dataset.voteTitle, detail.id);
     });
 
-    el.tradeBtn.addEventListener('click', executeTrade);
+    // 상세: 응원 스티커 · 응원 취소
+    el.btnCheer10.addEventListener('click', function () { if (detail) cheerTo(detail.id, 10); });
+    el.btnCheer100.addEventListener('click', function () { if (detail) cheerTo(detail.id, 100); });
+    el.btnCheerCancel.addEventListener('click', function () { if (detail) cancelCheer(detail.id); });
+
     el.btnCard.addEventListener('click', openShareCard);
-    el.btnShare.addEventListener('click', shareStock);
+    el.btnShare.addEventListener('click', shareProfile);
     el.btnReport.addEventListener('click', openReport);
     el.btnDelist.addEventListener('click', askDelist);
     el.btnEditProfile.addEventListener('click', openEdit);
 
-    // 상장 카드 모달
+    // 프로필 카드 모달
     el.cardDownloadBtn.addEventListener('click', downloadCard);
     el.cardShareBtn.addEventListener('click', shareCard);
 
-    // 차트 인터랙션
-    el.chartStage.addEventListener('pointerdown', function (e) { showChartPoint(e.clientX); });
-    el.chartStage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0 || e.pointerType === 'touch') showChartPoint(e.clientX); });
-    el.chartStage.addEventListener('pointerleave', hideChartTip);
-    el.chartStage.addEventListener('pointercancel', hideChartTip);
-
-    // IPO 폼
+    // 프로필 등록 폼
     el.ipoRealName.addEventListener('input', function () { if (!el.ipoError.hidden) el.ipoError.hidden = true; updateIpoPreview(); });
     el.ipoAlias.addEventListener('input', function () { el.ipoAliasCount.textContent = String(el.ipoAlias.value.length); if (!el.ipoError.hidden) el.ipoError.hidden = true; updateIpoPreview(); });
     el.ipoMask.addEventListener('change', updateIpoPreview);
@@ -3250,7 +3191,7 @@
     });
   }
 
-  /* ─────────── 딥링크 (?s=종목 · ?g=모임) ─────────── */
+  /* ─────────── 딥링크 (?s=프로필 · ?g=모임) ─────────── */
   function focusGroupCard(gid) {
     if (!el.groupList) return;
     var card = el.groupList.querySelector('.group-card[data-group="' + gid + '"]');
@@ -3267,13 +3208,15 @@
     if (!params) return;
     var sid = params.get('s');
     var gparam = params.get('g');
-    if (sid && findStock(sid)) {
+    if (sid && findProfile(sid)) {
       setTimeout(function () { openDetail(sid); }, 150);
       return;
     }
     if (gparam) {
       var g = findGroupById(gparam) || findGroupByCode(gparam);
       if (g) {
+        activeGroupId = g.id;
+        saveState();
         setTab('group');
         setTimeout(function () { focusGroupCard(g.id); }, 140);
       } else {
@@ -3293,8 +3236,6 @@
     bindEvents();
     lastUpdate = Date.now();
     renderAll();
-    updateLiveUI();
-    startTicker();
     startClock();
     handleDeepLink();
   }

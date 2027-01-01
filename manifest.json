@@ -1,7 +1,7 @@
 {
-  "name": "STAR Stock — 가상 응원 포인트 거래소 · 동창회 에디션",
+  "name": "STAR Stock — 동창회 랭킹 · 추억 타이틀 투표",
   "short_name": "STAR Stock",
-  "description": "실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임 (동창회 랭킹 · 친구 한마디)",
+  "description": "무료 동창회 응원 게임 · 현금 환전 불가 · 본인 직접 등록 (동창회 랭킹 · 추억 타이틀 4종 · 친구 한마디)",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",

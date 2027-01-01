@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>STAR Stock — 무료 가상 응원 포인트 거래소 · 동창회 에디션</title>
-<meta name="description" content="STAR Stock은 실제 금융상품·주식이 아닌 무료 가상 응원 포인트 게임입니다. 동창회 모임을 만들고 졸업 연도로 출생연도·빠른년생을 자동 계산해 친구들과 응원 랭킹을 즐겨 보세요. 현금 환전 불가.">
+<title>STAR Stock — 동창회 랭킹 · 추억 타이틀 투표 · 친구 한마디</title>
+<meta name="description" content="STAR Stock은 동창회 친구들을 응원하는 무료 소셜 게임입니다. 졸업 연도로 출생연도·빠른년생을 자동 계산해 우리 모임 랭킹, 추억 타이틀 4종 투표, 친구 한마디(일촌평), 단톡방 공유 카드를 즐겨 보세요. 현금 환전 불가.">
 <meta name="theme-color" content="#F2F4F6">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="STAR Stock">
-<meta property="og:title" content="STAR Stock — 내 네임밸류 모의 상장 게임 · 동창회 에디션">
-<meta property="og:description" content="실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임">
+<meta name="apple-mobile-web-app-title" content="STAR Stock 동창회">
+<meta property="og:title" content="STAR Stock — 동창회 랭킹 · 추억 타이틀 투표">
+<meta property="og:description" content="무료 동창회 응원 게임 · 우리 모임 랭킹 · 추억 타이틀 4종 · 친구 한마디 · 현금 환전 불가">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://86inho-arch.github.io/star-stock/">
 <meta property="og:site_name" content="STAR Stock">
@@ -22,25 +22,25 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="STAR Stock — 내 네임밸류 모의 상장 게임 · SS 모노그램">
+<meta property="og:image:alt" content="STAR Stock — 동창회 랭킹 · SS 모노그램">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="STAR Stock — 내 네임밸류 모의 상장 게임 · 동창회 에디션">
-<meta name="twitter:description" content="실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임">
+<meta name="twitter:title" content="STAR Stock — 동창회 랭킹 · 추억 타이틀 투표">
+<meta name="twitter:description" content="무료 동창회 응원 게임 · 우리 모임 랭킹 · 추억 타이틀 4종 · 친구 한마디 · 현금 환전 불가">
 <meta name="twitter:image" content="https://86inho-arch.github.io/star-stock/og-image.png">
 <script>try{if(localStorage.getItem('starStock.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<div class="legal-banner" role="note">실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임</div>
+<div class="legal-banner" role="note">무료 동창회 응원 게임 · 현금 환전 불가 · 본인 직접 등록</div>
 
 <header class="app-header">
   <div class="container header-inner">
-    <a class="brand" href="./" aria-label="STAR Stock 홈">
+    <a class="brand" href="./" aria-label="STAR Stock 동창회 랭킹 홈">
       <img class="brand-logo" src="icon.svg" alt="" width="42" height="42">
       <span class="brand-text">
         <span class="brand-name">STAR <em>Stock</em></span>
-        <span class="brand-sub">가상 스타 응원 거래소 · 동창회</span>
+        <span class="brand-sub">동창회 랭킹 · STAR Stock</span>
       </span>
     </a>
 
@@ -48,16 +48,16 @@
       <button class="icon-btn" id="btnTheme" type="button" aria-label="다크 모드로 전환" aria-pressed="false" title="라이트 / 다크 모드">
         <span class="theme-ico" id="themeIco" aria-hidden="true">☀️</span>
       </button>
-      <button class="btn btn-gold" id="btnIpo" type="button"><span class="ipo-long">나도 </span>상장하기</button>
+      <button class="btn btn-gold" id="btnIpo" type="button"><span class="ipo-long">내 프로필 </span>등록</button>
     </div>
 
     <div class="wallet" id="walletCard" aria-live="polite">
       <div class="wallet-left">
-        <span class="wallet-label">내 지갑</span>
+        <span class="wallet-label">내 응원 포인트</span>
         <span class="wallet-total"><b id="totalAssets">100,000</b><i>P</i></span>
-        <span class="wallet-cash">현금 <b id="cashVal">100,000</b> P</span>
+        <span class="wallet-cash">사용 가능 <b id="cashVal">100,000</b> P</span>
       </div>
-      <span class="ret-badge flat" id="returnBadge">0.00%</span>
+      <span class="ret-badge flat" id="cheerBadge">응원 중 0 P</span>
       <button class="icon-btn wallet-info" id="btnNotice" type="button" aria-label="서비스 안내 및 약관">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></svg>
       </button>
@@ -79,71 +79,56 @@
     </button>
   </section>
 
-  <section class="ticker-card" id="tickerCard" aria-label="실시간 시세">
-    <div class="ticker-head">
-      <span class="live-tag" id="liveTag"><i class="live-dot"></i><span id="liveText">실시간 시세</span></span>
-      <span class="market-breadth" id="marketBreadth">상승 0 · 하락 0</span>
-      <button class="pause-btn" id="btnPause" type="button" aria-pressed="false">일시정지</button>
-    </div>
-    <div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
-  </section>
-
   <section class="controls">
-    <div class="search-box" id="searchBox">
+    <div class="search-box" id="searchBox" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="searchInput" type="search" placeholder="이름·분야로 검색" aria-label="종목 검색" autocomplete="off" enterkeyhint="search">
+      <input id="searchInput" type="search" placeholder="이름·활동명·분야로 검색" aria-label="친구 검색" autocomplete="off" enterkeyhint="search">
       <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
     </div>
 
-    <nav class="tabs" id="tabs" role="tablist" aria-label="종목 목록 구분">
-      <button class="tab active" role="tab" aria-selected="true" data-tab="all" type="button">전체 랭킹</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="rising" type="button">급상승</button>
-      <button class="tab tab-group" role="tab" aria-selected="false" data-tab="group" type="button">동창회</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="portfolio" type="button">포트폴리오</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="화면 구분">
+      <button class="tab tab-group active" role="tab" aria-selected="true" data-tab="group" type="button">동창회</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="all" type="button">전체 랭킹</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="mycheers" type="button">내 응원</button>
       <button class="tab tab-shop" role="tab" aria-selected="false" data-tab="shop" type="button">상점</button>
     </nav>
 
     <div class="chips" id="filterChips" role="group" aria-label="전체 랭킹 필터" hidden>
       <button class="chip-btn active" type="button" data-filter="all" aria-pressed="true">전체</button>
-      <button class="chip-btn" type="button" data-filter="new" aria-pressed="false">신규 상장</button>
-      <button class="chip-btn" type="button" data-filter="mine" aria-pressed="false">내 등록</button>
+      <button class="chip-btn" type="button" data-filter="new" aria-pressed="false">신규 합류</button>
+      <button class="chip-btn" type="button" data-filter="mine" aria-pressed="false">내 프로필</button>
     </div>
   </section>
-
-  <div id="portfolioSummary" class="portfolio-summary" hidden></div>
 
   <div id="boostBanner" class="boost-banner" hidden></div>
 
-  <div class="list-head" id="listHead">
+  <div class="list-head" id="listHead" hidden>
     <span id="listTitle">전체 랭킹</span>
-    <span id="listMeta" class="list-meta">최근 갱신 --:--:--</span>
+    <span id="listMeta" class="list-meta">--:--:--</span>
   </div>
 
-  <ul class="stock-list" id="stockList" aria-live="off"></ul>
+  <ul class="profile-list" id="profileList" aria-live="off" hidden></ul>
   <div class="empty" id="emptyState" hidden></div>
 
-  <!-- ───────── 제휴·스폰서 배너 슬롯 (플레이스홀더 · 실제 광고 미삽입) ───────── -->
-  <section class="ad-slot" id="adSlot" aria-label="제휴·스폰서 배너 영역">
-    <div class="ad-card">
-      <div class="ad-tag">AD · SPONSOR</div>
-      <div class="ad-copy">
-        <b>제휴 · 스폰서 배너 영역</b>
-        <span>추후 애드센스 · 브랜드 협찬 연동 예정 · 현재는 광고가 게재되지 않습니다</span>
-      </div>
-      <div class="ad-emblem" aria-hidden="true">SS</div>
-    </div>
-  </section>
+  <!-- ───────── 내 응원 (내가 응원한 친구 · 내 타이틀 투표) ───────── -->
+  <section class="mycheers-panel" id="myCheersPanel" hidden aria-label="내 응원"></section>
 
-  <!-- ───────── 동창회 그룹 보드 (v3) ───────── -->
-  <section class="group-panel" id="groupPanel" hidden aria-label="동창회 모임 보드">
+  <!-- ───────── 동창회 모임 보드 (v4 · 첫 화면) ───────── -->
+  <section class="group-panel" id="groupPanel" aria-label="동창회 모임 보드">
     <div class="gp-head">
       <div>
         <div class="sheet-kicker">CLASS REUNION</div>
-        <h2>동창회</h2>
+        <h2>동창회 랭킹</h2>
       </div>
-      <button class="btn btn-gold" id="btnGroupCreate" type="button">+ 우리 모임 만들기</button>
+      <span class="gp-count" id="groupCount">모임 3개</span>
     </div>
-    <p class="gp-desc">졸업 연도만 넣으면 <b>출생연도·빠른년생</b>이 자동으로 계산돼요. 모임별 1등~N위 랭킹과 <b>주간 MVP</b>를 보고, <b>단톡방 공유 카드</b>로 친구들에게 자랑해 보세요.</p>
+    <p class="gp-desc">졸업 연도만 넣으면 <b>출생연도·빠른년생</b>이 자동으로 계산돼요. 우리 모임의 <b>주간 MVP</b>와 <b>추억 타이틀 4종 1위</b>, <b>모임 랭킹</b>을 보고 <b>단톡방 공유 카드</b>로 친구들에게 자랑해 보세요.</p>
+    <div class="gp-actions">
+      <button class="btn btn-gold" id="btnGroupCreate" type="button">+ 우리 모임 만들기</button>
+      <button class="btn btn-ghost" id="btnGroupJoin" type="button">초대코드로 입장</button>
+    </div>
+    <div class="gpick-head"><span>내 모임 선택</span><small>다른 모임을 눌러 바로 볼 수 있어요</small></div>
+    <div class="gpick-row" id="groupPick" role="group" aria-label="모임 선택"></div>
     <div class="group-list" id="groupList"></div>
   </section>
 
@@ -157,37 +142,49 @@
         </div>
         <div class="shop-balance"><span>구매 가능 포인트</span><b id="shopBalance">0 P</b></div>
       </div>
-      <p class="shop-hero-desc">무료 응원 포인트(P)로 프로필 프레임·뱃지·부스트를 구매해 꾸며 보세요. 현금 환전 불가 · P2P 거래 불가 · 게임 내 꾸미기 전용 아이템.</p>
+      <p class="shop-hero-desc">무료 응원 포인트(P)로 프로필 프레임·뱃지·24h 상단 노출 티켓을 구매해 꾸며 보세요. 현금 환전 불가 · P2P 거래 불가 · 게임 내 꾸미기 전용 아이템.</p>
       <div class="shop-preview" id="shopPreview"></div>
     </div>
     <div class="shop-section-title">프로필 프레임 <small>내 아바타에 장착</small></div>
     <div class="shop-grid" id="shopFrames"></div>
     <div class="shop-section-title">프로필 뱃지 <small>이름 옆에 표시</small></div>
     <div class="shop-grid" id="shopBadges"></div>
-    <div class="shop-section-title">노출 부스트 <small>24시간 · 시세 조작 아님</small></div>
+    <div class="shop-section-title">24h 상단 노출 티켓 <small>24시간 · 응원 점수 조작 아님</small></div>
     <div class="shop-grid" id="shopBoosts"></div>
     <div class="shop-legal">현금 환전 불가 · P2P 거래 불가 · 게임 내 꾸미기 전용 아이템</div>
+  </section>
+
+  <!-- ───────── 제휴·스폰서 배너 슬롯 (플레이스홀더 · 실제 광고 미삽입) ───────── -->
+  <section class="ad-slot" id="adSlot" hidden aria-label="제휴·스폰서 배너 영역">
+    <div class="ad-card">
+      <div class="ad-tag">AD · SPONSOR</div>
+      <div class="ad-copy">
+        <b>제휴 · 스폰서 배너 영역</b>
+        <span>추후 애드센스 · 브랜드 협찬 연동 예정 · 현재는 광고가 게재되지 않습니다</span>
+      </div>
+      <div class="ad-emblem" aria-hidden="true">SS</div>
+    </div>
   </section>
 </main>
 
 <footer class="app-footer">
   <div class="container">
     <div class="footer-card">
-      <div class="footer-title">STAR Stock은 무료 가상 응원 포인트 게임입니다</div>
-      <p>실제 금융상품·주식·증권이 아니며, 어떤 형태로도 현금 환전이 불가능합니다. 초기 프로필은 모두 가상의 인물이며 실존 인물과 무관합니다. 동창회 모임·친구 한마디도 이 기기(브라우저)에만 저장되는 가상 게임 요소입니다.</p>
-      <p class="footer-plan">운영 방향: 향후 광고·스폰서·프로필 부스트로 운영 예정 (현금 환전 불가)</p>
+      <div class="footer-title">STAR Stock은 무료 동창회 응원 게임입니다</div>
+      <p>실제 금융상품·증권이 아니며, 어떤 형태로도 현금 환전이 불가능합니다. 초기 프로필은 모두 가상의 인물이며 실존 인물과 무관합니다. 동창회 모임·추억 타이틀 투표·친구 한마디도 이 기기(브라우저)에만 저장되는 게임 요소입니다.</p>
+      <p class="footer-plan">운영 방향: 향후 광고·스폰서·24h 상단 노출 티켓으로 운영 예정 (현금 환전 불가)</p>
       <div class="footer-actions">
         <button class="btn btn-ghost" id="btnNotice2" type="button">서비스 안내·약관</button>
         <button class="btn btn-danger-ghost" id="btnReset" type="button">초기화 (데모 리셋)</button>
       </div>
-      <div class="footer-copy">© 2027 STAR Stock · v3 동창회 에디션 · SS emblem</div>
+      <div class="footer-copy">© 2027 STAR Stock · v4 동창회 랭킹 에디션 · SS emblem</div>
     </div>
   </div>
 </footer>
 
-<div class="fixed-notice" role="note"><b>가상 게임</b> · 실제 금융상품·주식 아님 · 현금 환전 불가</div>
+<div class="fixed-notice" role="note"><b>무료 게임</b> · 현금 환전 불가 · 본인 직접 등록</div>
 
-<!-- ───────── 종목 상세 ───────── -->
+<!-- ───────── 프로필 상세 ───────── -->
 <div class="modal" id="detailModal" hidden>
   <div class="modal-backdrop" data-close></div>
   <div class="sheet detail-sheet" role="dialog" aria-modal="true" aria-labelledby="dName" tabindex="-1">
@@ -205,66 +202,60 @@
 
       <div class="d-price-row">
         <div>
-          <div class="d-price" id="dPrice">0<i>P</i></div>
+          <div class="d-score-label">응원 점수</div>
+          <div class="d-price" id="dPrice">0<i>점</i></div>
           <div class="d-chg flat" id="dChg">—</div>
         </div>
         <div class="d-hold" id="dHold"></div>
       </div>
 
-      <div class="d-chart-tabs" id="periodTabs" role="tablist" aria-label="차트 기간">
-        <button class="ptab active" data-period="d1" role="tab" aria-selected="true" type="button">1일</button>
-        <button class="ptab" data-period="w1" role="tab" aria-selected="false" type="button">1주</button>
-        <button class="ptab" data-period="m1" role="tab" aria-selected="false" type="button">1달</button>
-      </div>
-      <div class="chart-wrap">
-        <div class="chart-stage" id="chartStage">
-          <svg id="dChart" viewBox="0 0 340 160" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div class="chart-cross" id="chartCross"></div>
-          <div class="chart-dot" id="chartDot"></div>
-          <div class="chart-tip" id="chartTip"></div>
+      <!-- ───────── 추억 타이틀 4종 투표 ───────── -->
+      <section class="title-box" id="titleBox" aria-label="추억 타이틀 4종 투표">
+        <div class="tb-head">
+          <h3>추억 타이틀 4종 투표</h3>
+          <span class="tb-sub">타이틀별 1표 · 변경 가능</span>
         </div>
-        <div class="chart-axis"><span id="axL"></span><span id="axM"></span><span id="axR">지금</span></div>
-      </div>
+        <div class="title-grid" id="titleGrid"></div>
+      </section>
 
-      <div class="trade-box">
-        <div class="side-tabs" id="sideTabs">
-          <button class="side-tab active" data-side="buy" type="button">응원 매수</button>
-          <button class="side-tab" data-side="sell" type="button">회수(매도)</button>
+      <!-- ───────── 추억 타이틀 뱃지 획득 현황 ───────── -->
+      <section class="acquire-box" aria-label="추억 타이틀 뱃지 획득 현황">
+        <div class="tb-head">
+          <h3>추억 타이틀 뱃지 획득 현황</h3>
+          <span class="tb-sub" id="acquireSub">1위 타이틀</span>
         </div>
-        <div class="qty-row">
-          <div class="qty-stepper">
-            <button type="button" data-step="-1" aria-label="수량 줄이기">−</button>
-            <input id="qtyInput" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="수량" autocomplete="off">
-            <button type="button" data-step="1" aria-label="수량 늘리기">+</button>
-          </div>
-          <div class="quick" id="quickBtns">
-            <button type="button" data-q="1">+1</button>
-            <button type="button" data-q="5">+5</button>
-            <button type="button" data-q="10">+10</button>
-            <button type="button" data-q="max">최대</button>
-          </div>
-        </div>
-        <div class="trade-lines">
-          <div class="tl"><span id="estAmountLabel">주문 금액</span><b id="estAmountVal">0 P</b></div>
-          <div class="tl"><span id="estAvailLabel">보유 현금</span><b id="estAvailVal">0 P</b></div>
-          <div class="tl"><span id="estAfterLabel">체결 후 보유</span><b id="estAfterVal">0주</b></div>
-        </div>
-        <div class="impact-text" id="impactText"></div>
-        <div class="fair-note" id="fairNote">공정한 랭킹을 위해 자기 종목 매수 상한(총 10주) · 거래 쿨다운(3초)이 적용됩니다.</div>
-        <div class="trade-msg" id="tradeMsg" role="alert"></div>
-        <button class="btn trade-btn buy" id="tradeBtn" type="button">응원 매수</button>
-      </div>
+        <div class="acquire-grid" id="acquireGrid"></div>
+      </section>
 
-      <button class="cheer-gift" id="btnCheerGift" type="button" aria-label="응원 선물 안내">
-        <span class="cg-ico" aria-hidden="true">🎁</span>
-        <span class="cg-txt"><b>응원 선물 <i>준비 중</i></b><small>정식 서버 연동 시 1일 한도 내 단방향 응원 선물 오픈 (재전송·현금화 불가)</small></span>
-      </button>
+      <!-- ───────── 주간 응원 막대 (심플) ───────── -->
+      <section class="week-box" aria-label="주간 응원 막대">
+        <div class="tb-head">
+          <h3>주간 응원 막대</h3>
+          <span class="tb-sub" id="weekSub">최근 7일</span>
+        </div>
+        <div class="week-bars" id="weekBars"></div>
+      </section>
+
+      <!-- ───────── 응원 스티커 보내기 ───────── -->
+      <div class="cheer-box">
+        <div class="cheer-top">
+          <span class="cheer-label">응원 스티커 보내기</span>
+          <span class="cheer-mine" id="myCheerInfo">내 응원 0 P</span>
+        </div>
+        <div class="cheer-btns">
+          <button class="cheer-btn ten" id="btnCheer10" type="button" data-cheer="10"><b>10P</b><span>응원 스티커</span></button>
+          <button class="cheer-btn hundred" id="btnCheer100" type="button" data-cheer="100"><b>100P</b><span>응원 스티커</span></button>
+          <button class="cheer-btn cancel" id="btnCheerCancel" type="button">응원 취소</button>
+        </div>
+        <div class="trade-msg" id="cheerMsg" role="alert"></div>
+        <div class="fair-note" id="fairNote">공정한 랭킹을 위해 내 프로필 셀프 응원은 총 10회까지 · 연속 응원 쿨다운 3초가 적용돼요.</div>
+      </div>
 
       <div class="d-actions">
-        <button class="d-act card" id="btnCard" type="button">상장 카드 저장/공유</button>
+        <button class="d-act card" id="btnCard" type="button">프로필 공유 카드 저장/공유</button>
         <button class="d-act" id="btnShare" type="button">링크 공유</button>
         <button class="d-act" id="btnReport" type="button">신고</button>
-        <button class="d-act danger" id="btnDelist" type="button" hidden>상장폐지(삭제)</button>
+        <button class="d-act danger" id="btnDelist" type="button" hidden>프로필 삭제</button>
       </div>
       <button class="d-edit" id="btnEditProfile" type="button" hidden>활동명·한줄소개 수정</button>
 
@@ -292,7 +283,7 @@
   </div>
 </div>
 
-<!-- ───────── 나도 상장하기 ───────── -->
+<!-- ───────── 내 프로필 등록 ───────── -->
 <div class="modal" id="ipoModal" hidden>
   <div class="modal-backdrop" data-close></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ipoTitle" tabindex="-1">
@@ -300,8 +291,8 @@
     <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
     <div class="sheet-body">
       <div class="sheet-kicker">본인 등록 · 무료</div>
-      <h2 id="ipoTitle">나도 상장하기</h2>
-      <p class="sheet-desc">나를 한 줄로 소개하고 가상 응원 포인트 시장에 상장해 보세요. <b>본인만</b> 등록할 수 있고, 언제든 상장폐지(삭제)할 수 있어요.</p>
+      <h2 id="ipoTitle">내 프로필 등록</h2>
+      <p class="sheet-desc">나를 한 줄로 소개하고 동창회 랭킹에 합류해 보세요. <b>본인만</b> 등록할 수 있고, 언제든 프로필을 삭제할 수 있어요.</p>
 
       <div class="field">
         <label for="ipoRealName"><span>실명</span><span class="req">필수 · 2~6자</span></label>
@@ -324,35 +315,35 @@
       <div class="field">
         <label for="ipoCat"><span>분야</span><span class="opt">하나 선택</span></label>
         <select id="ipoCat">
-          <option value="가수">가수</option>
-          <option value="배우">배우</option>
-          <option value="유튜버">유튜버</option>
-          <option value="크리에이터">크리에이터</option>
-          <option value="인플루언서">인플루언서</option>
-          <option value="스트리머">스트리머</option>
-          <option value="댄서">댄서</option>
-          <option value="예능인">예능인</option>
-          <option value="일상">일상 · 브이로그</option>
+          <option value="회사원">회사원</option>
+          <option value="자영업">자영업</option>
+          <option value="프리랜서">프리랜서</option>
+          <option value="공무원·교사">공무원·교사</option>
+          <option value="전문직">전문직</option>
+          <option value="예술·콘텐츠">예술·콘텐츠</option>
+          <option value="학생">학생</option>
+          <option value="주부">주부</option>
+          <option value="기타">기타</option>
         </select>
       </div>
 
       <div class="field">
         <label for="ipoBio"><span>한줄 소개</span><span class="opt">최대 60자</span></label>
-        <textarea id="ipoBio" maxlength="60" rows="2" placeholder="예: 매일 밤 감성 라이브를 켜는 신인 싱어"></textarea>
+        <textarea id="ipoBio" maxlength="60" rows="2" placeholder="예: 매일 아침 6시에 러닝하는 동창회 총무"></textarea>
         <div class="hint"><span id="ipoBioCount">0</span>/60</div>
       </div>
 
-      <div class="ipo-offer"><span>신규 상장 공모가</span><b>10,000 P</b></div>
+      <div class="ipo-offer"><span>신규 합류 기본 응원 점수</span><b>1,000 점</b></div>
 
       <label class="check-row" for="ipoConsent">
         <input type="checkbox" id="ipoConsent">
-        <span>본인 직접 등록이며 타인 사칭이 아닙니다. 언제든 상장폐지(삭제)할 수 있습니다.</span>
+        <span>본인 직접 등록이며 타인 사칭이 아닙니다. 언제든 프로필을 삭제할 수 있습니다.</span>
       </label>
-      <p class="form-note">실존 연예인·타인의 이름이나 사진은 등록할 수 없으며, 위반 시 예고 없이 상장폐지됩니다. 프로필 사진은 이름 첫 글자로 만든 이니셜 아바타가 자동 적용됩니다.</p>
-      <p class="form-note small">v3 데모는 자가 입력 방식이며, 정식 오픈 시 PASS·카카오 본인인증 연동 예정입니다.</p>
+      <p class="form-note">실존 연예인·타인의 이름이나 사진은 등록할 수 없으며, 위반 시 예고 없이 삭제됩니다. 프로필 사진은 이름 첫 글자로 만든 이니셜 아바타가 자동 적용됩니다.</p>
+      <p class="form-note small">v4 데모는 자가 입력 방식이며, 정식 오픈 시 PASS·카카오 본인인증 연동 예정입니다.</p>
 
       <div class="form-error" id="ipoError" role="alert" hidden></div>
-      <button class="btn btn-gold btn-block" id="ipoSubmit" type="button">상장하기</button>
+      <button class="btn btn-gold btn-block" id="ipoSubmit" type="button">동창회 랭킹에 등록하기</button>
     </div>
   </div>
 </div>
@@ -364,7 +355,7 @@
     <div class="sheet-grab"></div>
     <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
     <div class="sheet-body">
-      <div class="sheet-kicker">내 등록 종목 관리</div>
+      <div class="sheet-kicker">내 프로필 관리</div>
       <h2 id="editTitle">활동명·한줄소개 수정</h2>
       <p class="sheet-desc">활동명과 한줄소개는 <b>언제든</b> 바꿀 수 있고, 실명 마스킹 표시도 여기서 바꿀 수 있어요.</p>
 
@@ -440,11 +431,11 @@
 
         <div class="form-error" id="groupError" role="alert" hidden></div>
         <button class="btn btn-gold btn-block" id="groupCreateSubmit" type="button">모임 만들기</button>
-        <p class="form-note">모임은 이 기기에만 저장되는 가상 모임이며, 내 등록 종목이 이 모임에 소속돼요. 아직 상장 전이라면 모임을 만든 뒤 ‘나도 상장하기’로 이어집니다.</p>
+        <p class="form-note">모임은 이 기기에만 저장되는 가상 모임이며, 내 프로필이 이 모임에 소속돼요. 아직 등록 전이라면 모임을 만든 뒤 ‘내 프로필 등록’으로 이어집니다.</p>
       </div>
 
       <div id="groupJoinPane" hidden>
-        <p class="sheet-desc">들어갈 모임을 고르거나 <b>초대 코드</b>를 입력해 주세요. 내 등록 종목이 그 모임에 소속되고 모임 랭킹에 함께 올라가요.</p>
+        <p class="sheet-desc">들어갈 모임을 고르거나 <b>초대 코드</b>를 입력해 주세요. 내 프로필이 그 모임에 소속되고 모임 랭킹에 함께 올라가요.</p>
         <div class="gjoin-list" id="groupJoinList"></div>
         <div class="field">
           <label for="groupCode"><span>초대 코드</span><span class="opt">영문·숫자 4~8자</span></label>
@@ -472,27 +463,27 @@
         <button class="btn btn-gold" id="groupCardDownloadBtn" type="button">PNG 저장</button>
         <button class="btn btn-ghost" id="groupCardShareBtn" type="button">공유하기</button>
       </div>
-      <p class="card-note">카드에는 ‘실제 금융상품 아님 · 무료 응원 게임 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
+      <p class="card-note">카드에는 ‘무료 동창회 응원 게임 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
     </div>
   </div>
 </div>
 
-<!-- ───────── 상장 카드 미리보기 ───────── -->
+<!-- ───────── 프로필 공유 카드 미리보기 ───────── -->
 <div class="modal" id="cardModal" hidden>
   <div class="modal-backdrop" data-close></div>
   <div class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="cardTitle" tabindex="-1">
     <div class="sheet-grab"></div>
     <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
     <div class="sheet-body">
-      <div class="sheet-kicker">SHARE CARD</div>
-      <h2 id="cardTitle">상장 카드 저장/공유</h2>
-      <p class="sheet-desc">종목의 상장 카드를 세로 이미지(<b>PNG 1080×1350</b>)로 저장하거나 SNS에 공유해 보세요.</p>
-      <div class="card-preview"><img id="cardPreviewImg" alt="상장 카드 미리보기"></div>
+      <div class="sheet-kicker">SHARE CARD · 내 프로필</div>
+      <h2 id="cardTitle">프로필 공유 카드</h2>
+      <p class="sheet-desc">내 순위와 <b>획득한 추억 타이틀</b>을 담은 카드를 세로 이미지(<b>PNG 1080×1350</b>)로 저장하거나 SNS에 공유해 보세요. 카드의 <b>QR</b>을 스캔하면 내 프로필이 바로 열려요.</p>
+      <div class="card-preview"><img id="cardPreviewImg" alt="프로필 공유 카드 미리보기"></div>
       <div class="card-actions">
         <button class="btn btn-gold" id="cardDownloadBtn" type="button">PNG 저장</button>
         <button class="btn btn-ghost" id="cardShareBtn" type="button">공유하기</button>
       </div>
-      <p class="card-note">카드에는 ‘실제 금융상품 아님 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
+      <p class="card-note">카드에는 ‘무료 동창회 응원 게임 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
     </div>
   </div>
 </div>
@@ -518,7 +509,7 @@
       <div class="field">
         <textarea id="reportDetail" maxlength="120" rows="2" placeholder="추가 설명 (선택)"></textarea>
       </div>
-      <p class="form-note">신고 내용은 현재 이 기기에만 기록되며, 운영 정책에 따라 검토 후 상장폐지 등의 조치가 이뤄집니다.</p>
+      <p class="form-note">신고 내용은 현재 이 기기에만 기록되며, 운영 정책에 따라 검토 후 프로필 삭제 등의 조치가 이뤄집니다.</p>
       <div class="form-error" id="reportError" role="alert" hidden></div>
       <button class="btn btn-danger btn-block" id="reportSubmit" type="button">신고 접수</button>
     </div>
@@ -536,44 +527,48 @@
       <h2 id="noticeTitle">서비스 안내 · 약관</h2>
       <div class="notice-body">
         <section>
-          <h3>1. 무료 가상 포인트 게임</h3>
-          <p>STAR Stock은 실제 금융상품·주식·증권이 아닙니다. 모든 가격과 등락은 게임용 가상 수치이며, 응원 포인트(P)는 무료로 지급되는 게임 포인트로 현금·상품 등으로 환전할 수 없습니다. 투자 권유나 금융 자문이 아닙니다.</p>
+          <h3>1. 무료 동창회 응원 게임</h3>
+          <p>STAR Stock은 실제 금융상품·주식·증권이 아닙니다. 모든 점수와 순위는 게임용 수치이며, 응원 포인트(P)는 무료로 지급되는 게임 포인트로 현금·상품 등으로 환전할 수 없습니다. 투자 권유나 금융 자문이 아닙니다.</p>
         </section>
         <section>
           <h3>2. 가상 인물 · 본인 등록 원칙</h3>
-          <p>초기 랭킹의 16명은 모두 <b>가상의 인물</b>이며 실존 인물과 무관합니다. 프로필은 <b>본인만</b> 등록할 수 있으며, 타인 사칭이나 실존 연예인의 이름·사진 도용은 금지합니다. 등록 시 "본인 직접 등록이며 타인 사칭이 아닙니다"에 동의해야 합니다. 실명·활동명은 자가 입력 방식이며, v3 데모에서는 PASS·카카오 본인인증 연동 전입니다.</p>
+          <p>초기 랭킹의 16명은 모두 <b>가상의 인물</b>이며 실존 인물과 무관합니다. 프로필은 <b>본인만</b> 등록할 수 있으며, 타인 사칭이나 실존 연예인의 이름·사진 도용은 금지합니다. 등록 시 "본인 직접 등록이며 타인 사칭이 아닙니다"에 동의해야 합니다. 실명·활동명은 자가 입력 방식이며, v4 데모에서는 PASS·카카오 본인인증 연동 전입니다.</p>
         </section>
         <section>
           <h3>3. 실명 표시 · 활동명</h3>
           <p>프로필은 <b>실명 마스킹(홍*동)</b> 또는 <b>활동명</b>으로 표시되며, 마스킹 표시 여부와 활동명·한줄소개는 언제든 수정할 수 있습니다.</p>
         </section>
         <section>
-          <h3>4. 포인트 상점 · 아이템</h3>
-          <p>포인트 상점의 프레임·뱃지·상단 부스트 티켓은 무료 응원 포인트(P)로 구매하는 <b>게임 내 꾸미기 전용 아이템</b>입니다. 현금 환전 및 P2P 거래는 불가능합니다. 부스트는 내 등록 종목의 노출 위치만 24시간 바꾸며 <b>시세를 조작하지 않습니다</b>.</p>
+          <h3>4. 추억 타이틀 4종 투표</h3>
+          <p><b>😂 웃음왕 · 🤝 의리왕 · 🍜 매점 죽돌이 · 🚀 반전 근황</b> 네 가지 타이틀에 타이틀별 1표씩 투표할 수 있고, 다른 친구를 눌러 언제든 변경하거나 취소할 수 있습니다. 득표수와 내 투표 내역은 이 기기에 저장되는 게임 요소입니다.</p>
         </section>
         <section>
-          <h3>5. 신고 · 상장폐지</h3>
-          <p>모든 프로필은 <b>신고</b>할 수 있고, 본인이 등록한 프로필은 언제든 <b>상장폐지(삭제)</b>할 수 있습니다. 비방·악플 목적의 등록이나 허위 정보는 예고 없이 상장폐지될 수 있습니다.</p>
+          <h3>5. 응원 스티커 · 공정 장치</h3>
+          <p>10P·100P 응원 스티커를 보내면 내 응원 포인트에서 차감되고 해당 프로필의 <b>응원 점수</b>가 올라갑니다. <b>응원 취소</b> 시 내가 보낸 응원 포인트가 그대로 돌아오고 응원 점수도 함께 줄어듭니다. 랭킹 공정성을 위해 <b>내 프로필 셀프 응원 상한(총 10회)</b>과 <b>동일 프로필 연속 응원 쿨다운(3초)</b>이 적용됩니다.</p>
         </section>
         <section>
-          <h3>6. 운영 · 수익화 구조</h3>
-          <p>현재는 무료 데모(v3)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다. 랭킹 하단에 <b>제휴·스폰서 배너 영역(플레이스홀더)</b>이 준비되어 있으며 현재는 광고가 게재되지 않습니다.</p>
+          <h3>6. 포인트 상점 · 아이템</h3>
+          <p>포인트 상점의 프레임·뱃지·24h 상단 노출 티켓은 무료 응원 포인트(P)로 구매하는 <b>게임 내 꾸미기 전용 아이템</b>입니다. 현금 환전 및 P2P 거래는 불가능합니다. 상단 노출 티켓은 내 프로필의 노출 위치만 24시간 바꾸며 <b>응원 점수를 조작하지 않습니다</b>.</p>
         </section>
         <section>
-          <h3>7. 데이터 보관</h3>
-          <p>지갑·보유 종목·거래·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록·동창회 모임·친구 한마디는 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+          <h3>7. 신고 · 프로필 삭제</h3>
+          <p>모든 프로필은 <b>신고</b>할 수 있고, 본인이 등록한 프로필은 언제든 <b>프로필 삭제</b>할 수 있습니다. 비방·악플 목적의 등록이나 허위 정보는 예고 없이 삭제될 수 있습니다.</p>
         </section>
         <section>
-          <h3>8. 공정 거래 · 어뷰징 방지</h3>
-          <p>랭킹 공정성을 위해 <b>자기 등록 종목 응원 매수 상한(총 10주)</b>과 <b>동일 종목 연속 거래 쿨다운(3초)</b>이 적용됩니다. 상한을 넘는 매수는 버튼이 비활성화되며, 쿨다운 중에는 남은 시간이 표시됩니다.</p>
+          <h3>8. 운영 · 수익화 구조</h3>
+          <p>현재는 무료 데모(v4)입니다. 향후 <b>광고·스폰서·24h 상단 노출 티켓</b>(선택형 유료 노출)으로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다. 랭킹 하단에 <b>제휴·스폰서 배너 영역(플레이스홀더)</b>이 준비되어 있으며 현재는 광고가 게재되지 않습니다.</p>
         </section>
         <section>
-          <h3>9. 출석·미션 보상 · 응원 선물</h3>
-          <p>출석 체크(하루 1회 +3,000 P)와 일일 미션 보상은 무료 응원 포인트(P)로 지급되며 현금 환전·P2P 거래는 불가합니다. <b>응원 선물</b>은 정식 서버 연동 시 1일 한도 내 단방향 선물로 오픈 예정이며 재전송·현금화는 불가합니다. (현재는 안내만 표시)</p>
+          <h3>9. 데이터 보관</h3>
+          <p>응원 포인트·내 응원 내역·타이틀 투표·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록·동창회 모임·친구 한마디는 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
         </section>
         <section>
-          <h3>10. 동창회 모임 · 친구 한마디</h3>
-          <p><b>동창회 모임</b>과 <b>친구 한마디(일촌평)</b>는 이 기기에만 저장되는 가상 게임 요소입니다. 졸업 연도로 계산되는 출생연도·빠른년생은 한국 학제 기준의 <b>참고용 자동 계산</b>이며 실제와 다를 수 있습니다. 모임 생성·입장은 내 등록 종목을 해당 모임에 소속시키며, 언제든 연결을 해제할 수 있습니다. 친구 한마디는 1~60자로 제한되고 욕설·비방 표현은 자동으로 차단되며, 부적절한 댓글은 <b>신고</b>하거나 내가 쓴 댓글을 <b>삭제</b>할 수 있습니다. <b>단톡방 공유 카드</b>의 QR에는 모임 주소만 담기며 개인정보는 포함되지 않습니다.</p>
+          <h3>10. 출석·미션 보상</h3>
+          <p>출석 체크(하루 1회 +3,000 P)와 일일 미션 보상은 무료 응원 포인트(P)로 지급되며 현금 환전·P2P 거래는 불가합니다. 보상 기록은 이 기기에만 저장됩니다.</p>
+        </section>
+        <section>
+          <h3>11. 동창회 모임 · 친구 한마디</h3>
+          <p><b>동창회 모임</b>과 <b>친구 한마디(일촌평)</b>는 이 기기에만 저장되는 가상 게임 요소입니다. 졸업 연도로 계산되는 출생연도·빠른년생은 한국 학제 기준의 <b>참고용 자동 계산</b>이며 실제와 다를 수 있습니다. 모임 생성·입장은 내 프로필을 해당 모임에 소속시키며, 언제든 연결을 해제할 수 있습니다. 친구 한마디는 1~60자로 제한되고 욕설·비방 표현은 자동으로 차단되며, 부적절한 댓글은 <b>신고</b>하거나 내가 쓴 댓글을 <b>삭제</b>할 수 있습니다. <b>단톡방 공유 카드</b>와 <b>프로필 공유 카드</b>의 QR에는 모임·프로필 주소만 담기며 개인정보는 포함되지 않습니다.</p>
         </section>
       </div>
       <button class="btn btn-ghost btn-block" data-close type="button">확인</button>
