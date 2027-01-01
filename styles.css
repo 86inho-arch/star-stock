@@ -657,9 +657,11 @@ html[data-theme="dark"] .sheet{background:linear-gradient(180deg,#161D2C,#10151F
 .sheet-grab{width:40px;height:4px;border-radius:2px;background:var(--line-2);margin:8px auto 2px;flex:none;}
 .sheet-close{
   position:absolute;top:10px;right:10px;z-index:6;width:44px;height:44px;border-radius:50%;
-  border:1px solid var(--line);background:var(--card-2);color:var(--text-2);
+  border:1px solid var(--line);background:var(--card);color:var(--text-2);
+  box-shadow:0 0 0 4px var(--card), 0 6px 16px rgba(25,31,40,.12);
   font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;
 }
+html[data-theme="dark"] .sheet-close{background:var(--card-2);box-shadow:0 0 0 4px var(--card), 0 6px 16px rgba(0,0,0,.45);}
 .sheet-close:active{transform:scale(.94);}
 .sheet-body{padding:8px 18px 22px;overflow-y:auto;overscroll-behavior:contain;}
 .sheet-body h2{margin:0 0 8px;font-size:21px;font-weight:800;letter-spacing:-.5px;}
