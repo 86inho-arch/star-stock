@@ -1079,3 +1079,150 @@ html[data-theme="dark"] .gc-mvp-week{background:rgba(0,0,0,.22);}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
 }
+
+/* ══════════════════════════════════════════════
+   v4.2 — 📸 졸업앨범 · 졸업사진 코너 · 좋아요 · 사진 댓글 · 프로필 사진(지금 근황)
+   ══════════════════════════════════════════════ */
+.avatar.has-photo{text-shadow:none;}
+.avatar .avatar-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;}
+
+/* 모임 앨범 섹션 */
+.album-box{margin-top:8px;padding:11px 11px 12px;border-radius:18px;background:var(--card-2);border:1px solid var(--line);}
+.album-safe{display:flex;flex-wrap:wrap;gap:5px;}
+.alb-chip{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--text-2);white-space:nowrap;letter-spacing:-.2px;}
+.album-grid{display:flex;gap:8px;overflow-x:auto;margin-top:9px;padding:1px 1px 4px;scrollbar-width:none;}
+.album-grid::-webkit-scrollbar{display:none;}
+.album-card{flex:none;width:172px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:var(--shadow);}
+.album-thumb-btn{display:block;padding:0;border:0;background:transparent;cursor:pointer;font-family:inherit;text-align:left;width:100%;}
+.album-thumb{position:relative;display:block;width:100%;aspect-ratio:4/3;background:var(--card-3);overflow:hidden;}
+.album-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.album-tag{position:absolute;right:6px;bottom:6px;font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(15,20,30,.68);color:#fff;white-space:nowrap;letter-spacing:-.2px;}
+.album-link-tag{position:absolute;right:6px;top:6px;font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(249,195,78,.95);color:#241500;white-space:nowrap;}
+.album-info{padding:7px 9px 2px;}
+.album-info b{display:block;font-size:12px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.album-info small{display:block;font-size:10px;color:var(--muted);font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.album-stats{display:flex;gap:5px;padding:6px 8px 0;}
+.p-like,.p-cmt-btn{flex:1;min-width:0;min-height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--text-2);font-size:10.5px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;gap:3px;letter-spacing:-.3px;}
+.p-like b,.p-cmt-btn b{font-variant-numeric:tabular-nums;}
+.p-like.on{background:var(--up-soft);border-color:rgba(240,68,82,.4);color:var(--up);}
+.p-like:active,.p-cmt-btn:active{transform:scale(.97);}
+.album-card-btns{padding:6px 8px 8px;}
+.alb-btn{width:100%;min-height:32px;border-radius:10px;font-family:inherit;font-size:10px;font-weight:800;cursor:pointer;padding:4px 6px;line-height:1.25;white-space:normal;letter-spacing:-.2px;}
+.alb-btn.report{background:var(--up-soft);border:1px solid rgba(240,68,82,.28);color:var(--up);}
+.alb-btn.danger{background:var(--card-2);border:1px solid var(--line-2);color:var(--text-2);}
+.album-upload-btn{width:100%;min-height:44px;font-size:13px;margin-top:9px;}
+.album-empty{font-size:11.5px;color:var(--muted);text-align:center;padding:14px 10px;border-radius:13px;border:1px dashed var(--line-2);background:var(--card);margin-top:9px;line-height:1.55;}
+
+/* 프로필 상세: 📸 졸업사진 코너 (그때 vs 지금) */
+.grad-box{margin-top:12px;padding:12px 12px 11px;background:var(--card-2);border:1px solid var(--line);border-radius:20px;}
+.grad-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding-right:44px;}
+.grad-head h3{margin:0;font-size:14.5px;font-weight:800;letter-spacing:-.3px;}
+.grad-sub{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.grad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.grad-col{min-width:0;display:flex;flex-direction:column;gap:5px;}
+.grad-col-head{display:flex;align-items:baseline;gap:5px;min-width:0;}
+.grad-when{font-size:11.5px;font-weight:800;color:var(--primary);background:var(--primary-soft);padding:2px 7px;border-radius:7px;white-space:nowrap;flex:none;}
+.grad-when.now{color:var(--green);background:var(--green-soft);}
+.grad-col-head small{font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.grad-photo{position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card-3);display:flex;align-items:center;justify-content:center;}
+.grad-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.grad-open-btn{position:absolute;right:6px;bottom:6px;min-height:28px;padding:0 8px;border-radius:8px;border:0;background:rgba(15,20,30,.66);color:#fff;font-family:inherit;font-size:9.5px;font-weight:800;cursor:pointer;}
+.grad-empty-photo{padding:8px;}
+.grad-ph{font-size:10.5px;color:var(--muted);font-weight:700;text-align:center;line-height:1.5;word-break:keep-all;}
+.grad-ph small{font-size:9.5px;font-weight:600;color:var(--faint);}
+.grad-now-empty{flex-direction:column;gap:5px;color:#fff;}
+.grad-now-empty small{font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(15,20,30,.42);white-space:nowrap;}
+.grad-initial{font-size:30px;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.3);line-height:1;}
+.grad-cap{font-size:10px;color:var(--text-2);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px;}
+.grad-photo-acts{display:flex;gap:5px;}
+.grad-photo-acts .p-like,.grad-photo-acts .p-cmt-btn{min-height:32px;font-size:10px;}
+.grad-extra{display:flex;gap:5px;}
+.grad-extra-thumb{width:44px;height:44px;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card-3);cursor:pointer;}
+.grad-extra-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.grad-btn{width:100%;min-height:38px;font-size:12px;padding:0 6px;margin-top:2px;border-radius:12px;}
+.grad-mini-btn{flex:1;min-width:0;min-height:32px;padding:0 5px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text-2);font-family:inherit;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px;}
+.grad-mini-btn.del{flex:none;padding:0 9px;color:var(--up);border-color:rgba(240,68,82,.3);background:var(--up-soft);}
+.grad-mini-btn:active{transform:scale(.97);}
+
+/* 사진 댓글 */
+.pcmt-box{margin-top:10px;padding:10px 10px 9px;border-radius:16px;background:var(--card);border:1px solid var(--line);}
+.pcmt-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
+.pcmt-head b{font-size:12px;font-weight:800;letter-spacing:-.2px;}
+.pcmt-head small{font-size:9.5px;color:var(--muted);font-weight:600;}
+.pcmt-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.pcmt-empty{font-size:11px;color:var(--muted);text-align:center;padding:8px 4px;}
+.pcmt-item{display:flex;gap:7px;padding:7px 8px;border-radius:12px;background:var(--card-2);border:1px solid transparent;}
+.pcmt-item.reported{opacity:.72;}
+.pcmt-av{width:26px;height:26px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;}
+.pcmt-b{min-width:0;flex:1;}
+.pcmt-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10px;color:var(--muted);font-weight:600;}
+.pcmt-meta b{font-size:11px;color:var(--text);font-weight:800;}
+.pcmt-mine-tag{font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:5px;background:var(--green-soft);color:var(--green);}
+.pcmt-rep-tag{font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:5px;background:var(--up-soft);color:var(--up);}
+.pcmt-text{font-size:12px;line-height:1.45;color:var(--text);margin-top:2px;word-break:keep-all;overflow-wrap:anywhere;}
+.pcmt-acts{display:flex;gap:5px;margin-top:4px;}
+.pcmt-act{min-height:26px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:inherit;font-size:9.5px;font-weight:800;cursor:pointer;}
+.pcmt-act.del{color:var(--up);border-color:rgba(240,68,82,.3);background:var(--up-soft);}
+.pcmt-act:disabled{opacity:.6;cursor:default;}
+.pcmt-form{display:flex;gap:6px;margin-top:7px;}
+.pcmt-input{flex:1;min-width:0;min-height:40px;padding:0 11px;border-radius:11px;border:1px solid var(--line-2);background:var(--card-2);color:var(--text);font-family:inherit;font-size:12px;}
+.pcmt-input::placeholder{color:var(--faint);}
+.pcmt-input:focus{outline:none;border-color:var(--primary);background:var(--card);}
+.pcmt-send{flex:none;min-height:40px;padding:0 13px;border-radius:11px;border:0;background:var(--primary);color:#fff;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;}
+.pcmt-send:active{transform:scale(.97);}
+.pcmt-err{font-size:11px;font-weight:700;color:var(--up);margin-top:5px;line-height:1.4;word-break:keep-all;}
+
+/* 졸업앨범 · 졸업사진 모자이크 에디터 모달 */
+.album-target{font-size:11px;font-weight:800;color:var(--text-2);margin:8px 0 10px;}
+.album-picker{margin-top:4px;}
+.album-pick-hint{font-size:10.5px;color:var(--muted);font-weight:600;text-align:center;margin:8px 0 0;line-height:1.5;word-break:keep-all;}
+.album-stage{position:relative;margin:0 auto;width:100%;max-width:420px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card-3);touch-action:none;user-select:none;-webkit-user-select:none;}
+.album-canvas{display:block;width:100%;height:auto;}
+.album-boxes{position:absolute;inset:0;touch-action:none;cursor:crosshair;}
+.alb-box{position:absolute;box-sizing:border-box;border:2px solid rgba(255,255,255,.95);border-radius:6px;box-shadow:0 0 0 1.5px rgba(15,20,30,.55), 0 0 0 1.5px rgba(15,20,30,.55) inset;cursor:pointer;}
+.alb-box.off{border-color:#27D197;border-style:dashed;background:rgba(39,209,151,.14);box-shadow:0 0 0 1.5px rgba(15,20,30,.45);}
+.alb-box-tag{position:absolute;left:2px;top:2px;font-size:9px;font-weight:800;padding:2px 5px;border-radius:5px;background:rgba(15,20,30,.74);color:#fff;white-space:nowrap;pointer-events:none;letter-spacing:-.2px;}
+.alb-box.off .alb-box-tag{background:rgba(16,185,129,.95);}
+.alb-box-x{position:absolute;right:-9px;top:-9px;width:24px;height:24px;border-radius:50%;border:0;background:#F04452;color:#fff;font-size:13px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.35);}
+.alb-ghost{position:absolute;box-sizing:border-box;border:2px dashed var(--primary);background:rgba(49,130,246,.16);border-radius:6px;pointer-events:none;}
+.album-editor-bar{display:flex;gap:8px;margin-top:10px;}
+.album-editor-bar .btn{flex:1;min-height:42px;font-size:12.5px;padding:0 8px;border-radius:13px;}
+.album-detect-note{font-size:11px;color:var(--text-2);background:var(--primary-soft);border:1px solid rgba(49,130,246,.2);border-radius:11px;padding:8px 10px;margin-top:8px;line-height:1.5;word-break:keep-all;font-weight:600;}
+.album-box-count{font-size:10.5px;font-weight:800;color:var(--muted);margin:6px 2px 12px;text-align:right;font-variant-numeric:tabular-nums;}
+.album-box-count:empty{display:none;}
+.album-check{margin-bottom:8px;}
+.album-check span{font-size:12px;line-height:1.45;letter-spacing:-.2px;}
+.album-link-note{font-size:10.5px;color:var(--muted);font-weight:600;margin:2px 0 10px;line-height:1.5;}
+.album-editor .field{margin-bottom:10px;}
+
+/* 사진 상세 모달 (크게 보기 · 좋아요 · 댓글) */
+.photo-view{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--card-3);margin-bottom:9px;}
+.photo-view img{display:block;width:100%;height:auto;max-height:44dvh;object-fit:contain;background:#0B0E14;margin:0 auto;}
+.photo-meta{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;}
+.photo-chip{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--card-2);border:1px solid var(--line);color:var(--text-2);white-space:nowrap;}
+.photo-actions{display:flex;gap:6px;align-items:stretch;}
+.photo-actions .p-like{flex:1;min-height:44px;font-size:12.5px;border-radius:13px;}
+.photo-actions .photo-del{flex:none;width:auto;min-width:74px;padding:0 12px;min-height:44px;border-radius:13px;font-size:11px;}
+
+/* 프로필 상세: 그때 그 시절 연결 앨범 */
+.d-album{margin-top:10px;padding:9px 10px 10px;border-radius:15px;background:var(--card);border:1px solid var(--line);}
+.d-album-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:7px;}
+.d-album-head span{font-size:11.5px;font-weight:800;}
+.d-album-head small{font-size:9.5px;color:var(--muted);font-weight:600;}
+.d-album-thumbs{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;}
+.d-album-thumb{flex:none;width:78px;padding:0;border:0;background:transparent;font-family:inherit;cursor:pointer;text-align:center;}
+.d-album-thumb img{width:78px;height:62px;object-fit:cover;border-radius:11px;border:1px solid var(--line);display:block;}
+.d-album-thumb span{display:block;font-size:9.5px;font-weight:700;color:var(--muted);margin-top:3px;}
+
+/* 내 프로필 등록: 프로필 사진 (지금 근황) */
+.ipo-photo-row{display:flex;align-items:center;gap:10px;}
+.ipo-photo-prev{width:64px;height:64px;border-radius:18px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--card-2);border:1px dashed var(--line-2);font-size:10.5px;font-weight:700;color:var(--muted);overflow:hidden;}
+.ipo-photo-prev.has{border-style:solid;padding:0;}
+.ipo-photo-prev img{width:100%;height:100%;object-fit:cover;display:block;}
+.ipo-photo-btns{display:flex;gap:6px;flex-wrap:wrap;}
+.btn-sm{min-height:40px;font-size:12px;padding:0 12px;border-radius:12px;}
+
+@media (max-width:359px){
+  .grad-photo-acts .p-like,.grad-photo-acts .p-cmt-btn{font-size:9px;padding:0 3px;}
+  .album-card{width:158px;}
+}

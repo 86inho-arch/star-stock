@@ -112,6 +112,27 @@
   };
   var GROUP_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+  /* ─────────── v4.2 졸업앨범 — 초대코드 모임 전용 · 기본 블러(모자이크) 합성 저장 · 외부 CDN 0% ─────────── */
+  var ALBUM_MAX_DIM = 960;          // 업로드 이미지 최대 변 길이(px) — localStorage 용량 보호
+  var ALBUM_JPEG_Q = 0.72;          // 합성 JPEG 품질
+  var ALBUM_MAX_PER_GROUP = 24;     // 모임당 최대 사진 수
+  var ALBUM_TITLE_MAX = 24;
+  var ALBUM_SAFE_CHIPS = ['초대코드 모임 전용', '기본 블러 보호', '외부 유포 금지'];
+  /* 초기 샘플 모임에 미리 넣는 가상 데모 졸업앨범 (실존 인물 사진 절대 금지 · Canvas 일러스트) */
+  var ALBUM_DEMOS = [
+    { id: 'adm_hanbit05_1', groupId: 'g_hanbit05', variant: 1, title: '가을 운동회 단체사진', year: '2005', daysAgo: 3, likeBase: 9 },
+    { id: 'adm_hanbit05_2', groupId: 'g_hanbit05', variant: 2, title: '마지막 수업 교실', year: '2005', daysAgo: 2, likeBase: 6 },
+    { id: 'adm_saesol12_1', groupId: 'g_saesol12', variant: 3, title: '수학여행 바닷가', year: '2012', daysAgo: 4, likeBase: 7 },
+    { id: 'adm_pureun18_1', groupId: 'g_pureun18', variant: 4, title: '새내기 환영회 밤', year: '2018', daysAgo: 5, likeBase: 5 }
+  ];
+  /* 가상 샘플 동창 프로필의 졸업사진(그때) 시드 — 실존 인물 사진 금지, Canvas 일러스트만 */
+  var GRAD_DEMO_TITLES = ['졸업식 날 교문 앞', '졸업사진관에서 한 컷', '마지막 등굣길', '졸업 앨범 속 그 날'];
+  var GRAD_DEMO_EXTRA = { s01: 3, s02: 7 };   // 일부 프로필은 졸업사진 2장 시드
+  /* 프로필 사진(지금 근황) — 320×320 정사각형 JPEG로 축소 저장 */
+  var PROF_PHOTO_SIZE = 320;
+  var PROF_PHOTO_Q = 0.78;
+  var PROF_PHOTO_MAX_LEN = 320000;   // data URL 길이 상한(용량 보호)
+
   /* 친구 한마디(일촌평) 금칙어 — 간단 욕설/비방 필터 */
   var BAD_WORDS = ['시발', '씨발', '시팔', '씨팔', '개새끼', '새끼', '병신', '지랄', '닥쳐', '꺼져', '죽어', '미친놈', '미친년', '바보', '멍청', '등신', '한심', '엿먹', '패드립', '니엄마', '니애미', '좆', '씹', '창녀', '걸레', 'fuck', 'shit', 'bitch'];
   var CMT_MAX = 60;
@@ -142,6 +163,14 @@
   var groupMode = 'create';
   var newGroupType = '고';
   var logoPromise = null;
+  var albumTarget = null;       // 업로드 대상: { type:'album', groupId } | { type:'grad', profileId }
+  var albSrc = null;            // 리사이즈된 원본 작업 캔버스 (메모리 전용 · 저장 안 함)
+  var albBoxes = [];            // 모자이크 박스 [{ x, y, w, h, on }] — 0~1 정규화 좌표
+  var albDrag = null;           // 빈 곳 드래그로 새 박스 생성 중 상태
+  var demoAlbumCache = {};      // variant → 데모 일러스트 data URL
+  var photoPhotoId = null;      // 사진 상세 모달에서 보고 있는 사진 id
+  var ipoPhotoData = '';        // 내 프로필 등록 모달의 임시 프로필 사진 data URL
+  var profPhotoTarget = null;   // 프로필 사진 선택 대상: { mode:'detail'|'ipo' }
 
   /* ─────────── 유틸 ─────────── */
   function $(id) { return document.getElementById(id); }
@@ -632,12 +661,14 @@
       reports: [], shop: defaultShop(), daily: defaultDaily(), cooldowns: {},
       groups: defaultGroups(), comments: seedComments(), seedComments: true,
       titleVotes: { funny: null, loyal: null, snack: null, glow: null },
-      titleCounts: {}, pendingGroupId: null, cmtAuthorName: '', activeGroupId: null
+      titleCounts: {}, pendingGroupId: null, cmtAuthorName: '', activeGroupId: null,
+      photos: {}, photoComments: {}, photoSeed: false, photoCmtSeeded: false, albumReports: []
     };
     state = st;
     ensureTitleData();
     assignPrevRanks();
     st.profiles.forEach(ensureWeekBars);
+    ensurePhotos();
     return st;
   }
   function assignPrevRanks() {
@@ -660,6 +691,7 @@
       maskReal: !!p.maskReal,
       category: typeof p.category === 'string' && p.category ? p.category : '동창',
       bio: typeof p.bio === 'string' ? p.bio : '',
+      photo: (typeof p.photo === 'string' && p.photo.indexOf('data:image/') === 0 && p.photo.length < 600000) ? p.photo : '',
       user: !!p.user,
       score: Math.max(0, Math.round(Number(p.score) || 0)),
       weekBars: Array.isArray(p.weekBars) && p.weekBars.length === 7 ? p.weekBars.slice() : null,
@@ -756,7 +788,9 @@
         titleVotes: data.titleVotes, titleCounts: data.titleCounts,
         pendingGroupId: typeof data.pendingGroupId === 'string' ? data.pendingGroupId : null,
         cmtAuthorName: typeof data.cmtAuthorName === 'string' ? data.cmtAuthorName : '',
-        activeGroupId: typeof data.activeGroupId === 'string' ? data.activeGroupId : null
+        activeGroupId: typeof data.activeGroupId === 'string' ? data.activeGroupId : null,
+        photos: data.photos, photoComments: data.photoComments, photoSeed: !!data.photoSeed,
+        photoCmtSeeded: !!data.photoCmtSeeded, albumReports: data.albumReports
       };
     } else if (Array.isArray(data.stocks)) {
       st = migrateFromV3(data, fromV1);
@@ -831,6 +865,7 @@
     state.titleVotes = state.titleVotes && typeof state.titleVotes === 'object' ? state.titleVotes : {};
     state.titleCounts = state.titleCounts && typeof state.titleCounts === 'object' ? state.titleCounts : {};
     ensureTitleData();
+    ensurePhotos();
     assignPrevRanks();
     state.profiles.forEach(ensureWeekBars);
 
@@ -907,6 +942,1237 @@
     return { members: mem, mvpId: mvpId, mvpCount: mvpId ? best : 0 };
   }
 
+  /* ══════════════════════════════════════════════
+     v4.2 졸업앨범 · 졸업사진 코너 · 좋아요 · 사진 댓글 · 프로필 사진(지금 근황)
+     초상권 안전: 원본 미저장 · 모자이크 합성 JPEG만 저장 · 외부 CDN 0%
+     ══════════════════════════════════════════════ */
+  function persistState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
+    catch (e) {
+      showToast('저장 공간이 부족해요. 기존 사진을 삭제해 주세요.', 'warn');
+      return false;
+    }
+  }
+
+  /* ── 사진 상태 (모임 앨범 kind:'album' · 프로필 졸업사진 kind:'grad') ── */
+  function normalizePhoto(x) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string') return null;
+    var demo = !!x.demo;
+    var kind = x.kind === 'grad' ? 'grad' : 'album';
+    var dataUrl = typeof x.dataUrl === 'string' ? x.dataUrl : '';
+    if (!demo && dataUrl.indexOf('data:image/') !== 0) return null;   // 합성 저장본 이미지만 허용(원본 미보관)
+    var likeBase = Number(x.likeBase);
+    return {
+      id: x.id, kind: kind,
+      groupId: typeof x.groupId === 'string' ? x.groupId : null,
+      profileId: typeof x.profileId === 'string' ? x.profileId : null,
+      demo: demo, variant: Number(x.variant) || 0, dataUrl: demo ? '' : dataUrl,
+      title: typeof x.title === 'string' ? x.title.slice(0, ALBUM_TITLE_MAX) : '',
+      year: typeof x.year === 'string' ? x.year.slice(0, 4) : '',
+      by: demo ? 'demo' : 'user',
+      createdAt: typeof x.createdAt === 'number' && isFinite(x.createdAt) ? x.createdAt : Date.now(),
+      likeBase: isFinite(likeBase) && likeBase > 0 ? Math.round(likeBase) : 0,
+      liked: !!x.liked
+    };
+  }
+  function normalizePhotoComment(c) {
+    if (!c || typeof c !== 'object') return null;
+    var text = String(c.text == null ? '' : c.text).replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    if (Array.from(text).length > CMT_MAX) text = Array.from(text).slice(0, CMT_MAX).join('');
+    var author = String(c.author == null ? '' : c.author).replace(/\s+/g, ' ').trim() || '동창회';
+    if (Array.from(author).length > CMT_AUTHOR_MAX) author = Array.from(author).slice(0, CMT_AUTHOR_MAX).join('');
+    return {
+      id: typeof c.id === 'string' && c.id ? c.id : 'pc' + hashStr(text + author + (c.at || '')).toString(36),
+      author: author, text: text,
+      at: typeof c.at === 'number' && isFinite(c.at) ? c.at : Date.now(),
+      mine: !!c.mine, reported: !!c.reported
+    };
+  }
+  function seedPhotoCommentsIfNeeded() {
+    if (state.photoCmtSeeded) return;
+    var now = Date.now(), H = 3600 * 1000;
+    var A = ['박지훈', '김서연', '이준', '최유리', '정민아', '한예린', '강현우', '윤소라', '전지호', '오동민', '신하은'];
+    var albumRaw = {
+      adm_hanbit05_1: [
+        { a: '박지훈', t: '와 이날 진짜 더웠는데 ㅋㅋ 다들 표정이 아직도 생생하다', h: 26 },
+        { a: '김서연', t: '운동회 계주 뛰던 거 생각난다 · 소중한 사진 고마워!', h: 5 }
+      ],
+      adm_hanbit05_2: [
+        { a: '이준', t: '마지막 수업 끝나고 다 같이 사진 찍자고 했던 거 기억나 ㅎㅎ', h: 30 }
+      ],
+      adm_saesol12_1: [
+        { a: '최유리', t: '수학여행 바다 진짜 예뻤는데 또 가고 싶다', h: 44 }
+      ],
+      adm_pureun18_1: [
+        { a: '정민아', t: '새내기 때가 제일 신났었지 ㅋㅋ 다들 잘 지내?', h: 22 }
+      ]
+    };
+    var gradTexts = ['졸업식 날 울던 거 생각난다 ㅎㅎ', '교복 입고 찍은 사진 너무 반가워!', '그때 그대로구나 · 우리 모임 자랑거리', '앨범에 있던 그 사진이다! 오랜만에 보니 좋네'];
+    Object.keys(state.photos || {}).forEach(function (pid) {
+      var ph = state.photos[pid];
+      if (!ph.demo) return;
+      if (Array.isArray(state.photoComments[pid]) && state.photoComments[pid].length) return;
+      var list = [];
+      if (ph.kind === 'album' && albumRaw[pid]) {
+        list = albumRaw[pid].map(function (c, i) {
+          return { id: 'pcs_' + pid + '_' + i, author: c.a, text: c.t, at: now - c.h * H, mine: false, reported: false };
+        });
+      } else if (ph.kind === 'grad') {
+        var h = hashStr(pid);
+        list = [{ id: 'pcs_' + pid + '_0', author: A[h % A.length], text: gradTexts[h % gradTexts.length], at: now - (6 + (h % 40)) * H, mine: false, reported: false }];
+      }
+      if (list.length) state.photoComments[pid] = list;
+    });
+    state.photoCmtSeeded = true;
+  }
+  function ensurePhotos() {
+    if (!state.photos || typeof state.photos !== 'object' || Array.isArray(state.photos)) state.photos = {};
+    if (!state.photoComments || typeof state.photoComments !== 'object' || Array.isArray(state.photoComments)) state.photoComments = {};
+    if (!Array.isArray(state.albumReports)) state.albumReports = [];
+    var now = Date.now();
+    if (!state.photoSeed) {
+      ALBUM_DEMOS.forEach(function (d) {
+        if (!findGroupById(d.groupId)) return;
+        if (state.photos[d.id]) return;
+        state.photos[d.id] = {
+          id: d.id, kind: 'album', groupId: d.groupId, profileId: null, demo: true, variant: d.variant,
+          dataUrl: '', title: d.title, year: d.year, by: 'demo',
+          createdAt: now - d.daysAgo * 86400000, likeBase: d.likeBase || 0, liked: false
+        };
+      });
+      (state.profiles || []).forEach(function (p, i) {
+        if (p.user) return;
+        var g = p.groupId ? findGroupById(p.groupId) : null;
+        var yr = g ? String(g.gradYear) : '';
+        var n = GRAD_DEMO_EXTRA[p.id] ? 2 : 1;
+        for (var k = 0; k < n; k++) {
+          var id = 'pg_' + p.id + '_' + (k + 1);
+          if (state.photos[id]) continue;
+          state.photos[id] = {
+            id: id, kind: 'grad', groupId: p.groupId || null, profileId: p.id, demo: true,
+            variant: 5 + ((i + k) % 4), dataUrl: '',
+            title: k === 0 ? GRAD_DEMO_TITLES[i % GRAD_DEMO_TITLES.length] : '졸업식 단체사진 속 한 컷',
+            year: yr, by: 'demo', createdAt: now - (4 + i) * 86400000 - k * 3600000,
+            likeBase: 2 + ((i * 3 + k * 2) % 7), liked: false
+          };
+        }
+      });
+      state.photoSeed = true;
+    }
+    seedPhotoCommentsIfNeeded();
+    var clean = {};
+    Object.keys(state.photos).forEach(function (id) {
+      var ph = normalizePhoto(state.photos[id]);
+      if (!ph) return;
+      if (ph.kind === 'album' && !findGroupById(ph.groupId)) return;
+      if (ph.kind === 'grad' && !findProfile(ph.profileId)) return;
+      clean[id] = ph;
+    });
+    state.photos = clean;
+    Object.keys(state.photoComments).forEach(function (pid) {
+      if (!state.photos[pid]) { delete state.photoComments[pid]; return; }
+      var arr = Array.isArray(state.photoComments[pid]) ? state.photoComments[pid] : [];
+      state.photoComments[pid] = arr.map(normalizePhotoComment).filter(Boolean);
+    });
+  }
+
+  /* ── 사진 조회 · 좋아요 ── */
+  function findPhoto(pid) { return (state.photos && state.photos[pid]) ? state.photos[pid] : null; }
+  function albumPhotos(gid) {
+    var out = [];
+    if (!state.photos) return out;
+    Object.keys(state.photos).forEach(function (id) {
+      var ph = state.photos[id];
+      if (ph.kind === 'album' && ph.groupId === gid) out.push(ph);
+    });
+    return out.sort(function (a, b) { return b.createdAt - a.createdAt; });
+  }
+  function profileGradPhotos(pid) {
+    var out = [];
+    if (!state.photos) return out;
+    Object.keys(state.photos).forEach(function (id) {
+      var ph = state.photos[id];
+      if (ph.kind === 'grad' && ph.profileId === pid) out.push(ph);
+    });
+    return out.sort(function (a, b) { return b.createdAt - a.createdAt; });
+  }
+  function profileLinkedAlbumPhotos(pid) {
+    var out = [];
+    if (!state.photos) return out;
+    Object.keys(state.photos).forEach(function (id) {
+      var ph = state.photos[id];
+      if (ph.kind === 'album' && ph.profileId === pid) out.push(ph);
+    });
+    return out.sort(function (a, b) { return b.createdAt - a.createdAt; });
+  }
+  function photoLikeCount(ph) {
+    if (!ph) return 0;
+    return Math.max(0, Number(ph.likeBase) || 0) + (ph.liked ? 1 : 0);
+  }
+  function togglePhotoLike(pid) {
+    var ph = findPhoto(pid);
+    if (!ph) return;
+    ph.liked = !ph.liked;
+    if (!persistState()) { ph.liked = !ph.liked; return; }
+    refreshPhotoUI(pid);
+    showToast(ph.liked ? '❤️ 좋아요를 눌렀어요' : '좋아요를 취소했어요');
+  }
+
+  /* ── 사진 댓글 ── */
+  function getPhotoComments(pid) {
+    if (!state.photoComments || typeof state.photoComments !== 'object') state.photoComments = {};
+    if (!Array.isArray(state.photoComments[pid])) state.photoComments[pid] = [];
+    return state.photoComments[pid];
+  }
+  function photoCommentCount(pid) {
+    if (!state.photoComments || !Array.isArray(state.photoComments[pid])) return 0;
+    return state.photoComments[pid].length;
+  }
+  function findPhotoComment(pid, cid) {
+    var arr = (state.photoComments && Array.isArray(state.photoComments[pid])) ? state.photoComments[pid] : [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === cid) return arr[i];
+    return null;
+  }
+  function photoCommentItemHtml(pid, c) {
+    var hue = hueOf(c.author || '동창회');
+    return '<li class="pcmt-item' + (c.reported ? ' reported' : '') + '" data-pcid="' + esc(c.id) + '">' +
+      '<span class="pcmt-av" style="background:linear-gradient(135deg,hsl(' + hue + ' 62% 48%),hsl(' + ((hue + 34) % 360) + ' 60% 36%))" aria-hidden="true">' + esc(firstChar(c.author || '동창회')) + '</span>' +
+      '<div class="pcmt-b">' +
+        '<div class="pcmt-meta"><b>' + esc(c.author) + '</b><span>' + esc(timeAgo(c.at)) + '</span>' +
+          (c.mine ? '<span class="pcmt-mine-tag">내 댓글</span>' : '') +
+          (c.reported ? '<span class="pcmt-rep-tag">신고 접수됨</span>' : '') +
+        '</div>' +
+        '<div class="pcmt-text">' + esc(c.text) + '</div>' +
+        '<div class="pcmt-acts">' +
+          (c.mine
+            ? '<button class="pcmt-act del" type="button" data-pcmt-del="' + esc(c.id) + '" data-pcmt-photo="' + esc(pid) + '">삭제</button>'
+            : (c.reported
+              ? '<button class="pcmt-act" type="button" disabled>신고 완료</button>'
+              : '<button class="pcmt-act" type="button" data-pcmt-report="' + esc(c.id) + '" data-pcmt-photo="' + esc(pid) + '">신고</button>')) +
+        '</div>' +
+      '</div>' +
+    '</li>';
+  }
+  function photoCommentListHtml(pid) {
+    var list = ((state.photoComments && Array.isArray(state.photoComments[pid])) ? state.photoComments[pid] : []).slice().sort(function (a, b) { return b.at - a.at; });
+    if (!list.length) return '<li class="pcmt-empty">아직 댓글이 없어요. 첫 번째 따뜻한 한마디를 남겨 주세요!</li>';
+    return list.map(function (c) { return photoCommentItemHtml(pid, c); }).join('');
+  }
+  function photoCommentsBoxHtml(pid, compact) {
+    return '<div class="pcmt-box' + (compact ? ' compact' : '') + '" data-pcmt-for="' + esc(pid) + '">' +
+      '<div class="pcmt-head"><b>💬 사진 댓글 <span class="pcmt-cnt">' + fmt(photoCommentCount(pid)) + '</span></b><small>1~60자 · 욕설·비방 자동 차단</small></div>' +
+      '<ul class="pcmt-list">' + photoCommentListHtml(pid) + '</ul>' +
+      '<div class="pcmt-form">' +
+        '<input class="pcmt-input" type="text" maxlength="60" placeholder="사진에 따뜻한 한마디 남기기 (1~60자)" autocomplete="off" enterkeyhint="send" aria-label="사진 댓글 입력">' +
+        '<button class="pcmt-send" type="button" data-pcmt-send="' + esc(pid) + '">등록</button>' +
+      '</div>' +
+      '<div class="pcmt-err" role="alert" hidden></div>' +
+    '</div>';
+  }
+  function photoLikeBtnHtml(ph) {
+    return '<button class="p-like' + (ph.liked ? ' on' : '') + '" type="button" data-photo-like="' + esc(ph.id) + '" aria-pressed="' + (ph.liked ? 'true' : 'false') + '" aria-label="사진 좋아요">❤️ 좋아요 <b>' + fmt(photoLikeCount(ph)) + '</b></button>';
+  }
+  function photoCmtBtnHtml(ph) {
+    return '<button class="p-cmt-btn" type="button" data-photo-open="' + esc(ph.id) + '" aria-label="사진 댓글 보기">💬 댓글 <b data-photo-cmts="' + esc(ph.id) + '">' + fmt(photoCommentCount(ph.id)) + '</b></button>';
+  }
+  function refreshPhotoUI(pid) {
+    if (typeof document === 'undefined') return;
+    var ph = findPhoto(pid);
+    var nodes = document.querySelectorAll('[data-photo-like="' + pid + '"]');
+    for (var i = 0; i < nodes.length; i++) {
+      var b = nodes[i];
+      if (ph) {
+        b.classList.toggle('on', !!ph.liked);
+        b.setAttribute('aria-pressed', ph.liked ? 'true' : 'false');
+        var cnt = b.querySelector('b'); if (cnt) cnt.textContent = fmt(photoLikeCount(ph));
+      }
+    }
+    var cns = document.querySelectorAll('[data-photo-cmts="' + pid + '"]');
+    for (var j = 0; j < cns.length; j++) cns[j].textContent = fmt(photoCommentCount(pid));
+    var boxes = document.querySelectorAll('[data-pcmt-for="' + pid + '"]');
+    for (var k = 0; k < boxes.length; k++) {
+      var listEl = boxes[k].querySelector('.pcmt-list');
+      if (listEl) listEl.innerHTML = photoCommentListHtml(pid);
+      var cntEl = boxes[k].querySelector('.pcmt-cnt');
+      if (cntEl) cntEl.textContent = fmt(photoCommentCount(pid));
+      var errEl = boxes[k].querySelector('.pcmt-err');
+      if (errEl) { errEl.textContent = ''; errEl.hidden = true; }
+    }
+  }
+  function setPhotoCmtError(box, msg) {
+    if (!box) return;
+    var errEl = box.querySelector('.pcmt-err');
+    if (!errEl) return;
+    errEl.textContent = msg || '';
+    errEl.hidden = !msg;
+  }
+  function submitPhotoComment(box) {
+    if (!box) return;
+    var pid = box.getAttribute('data-pcmt-for');
+    if (!findPhoto(pid)) return;
+    var input = box.querySelector('.pcmt-input');
+    var text = (input && input.value ? input.value : '').replace(/\s+/g, ' ').trim();
+    var author = defaultCmtAuthor();
+    var len = Array.from(text).length;
+    if (len < 1) { setPhotoCmtError(box, '댓글을 1자 이상 입력해 주세요.'); try { input.focus(); } catch (e) { } return; }
+    if (len > CMT_MAX) { setPhotoCmtError(box, '댓글은 60자까지 남길 수 있어요.'); return; }
+    if (badWordIn(text) || badWordIn(author)) {
+      setPhotoCmtError(box, '사용할 수 없는 표현이 포함되어 있어요. 욕설·비방 대신 따뜻한 한마디 부탁해요. (금칙어 안내)');
+      return;
+    }
+    var arr = getPhotoComments(pid);
+    var item = { id: 'pc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), author: author, text: text, at: Date.now(), mine: true, reported: false };
+    arr.push(item);
+    if (arr.length > 60) state.photoComments[pid] = arr.slice(-60);
+    if (!persistState()) {
+      var cur = state.photoComments[pid];
+      var idx = cur.indexOf(item); if (idx >= 0) cur.splice(idx, 1);
+      return;
+    }
+    if (input) input.value = '';
+    setPhotoCmtError(box, '');
+    refreshPhotoUI(pid);
+    showToast('사진 댓글을 남겼어요');
+  }
+  function askReportPhotoComment(pid, cid) {
+    var c = findPhotoComment(pid, cid);
+    if (!c) return;
+    var cut = Array.from(c.text).slice(0, 40).join('');
+    askConfirm({
+      title: '사진 댓글 신고',
+      desc: '“' + cut + (Array.from(c.text).length > 40 ? '…' : '') + '” 댓글을 신고할까요? 신고 내용은 이 기기에 기록되며 검토 후 조치됩니다.',
+      okText: '신고 접수', danger: true,
+      onOk: function () {
+        c.reported = true;
+        state.reports.push({ at: Date.now(), id: 'photo:' + pid, name: '졸업앨범 사진', reason: '사진 댓글 신고', detail: Array.from(c.text).slice(0, 60).join('') });
+        if (state.reports.length > 200) state.reports = state.reports.slice(-200);
+        persistState();
+        refreshPhotoUI(pid);
+        showToast('사진 댓글 신고가 접수되었어요. 검토 후 조치됩니다.');
+      }
+    });
+  }
+  function askDeletePhotoComment(pid, cid) {
+    var c = findPhotoComment(pid, cid);
+    if (!c || !c.mine) return;
+    askConfirm({
+      title: '내 댓글 삭제',
+      desc: '내가 남긴 사진 댓글을 삭제할까요? 삭제한 댓글은 되돌릴 수 없어요.',
+      okText: '삭제', danger: true,
+      onOk: function () {
+        state.photoComments[pid] = getPhotoComments(pid).filter(function (x) { return x.id !== cid; });
+        if (!state.photoComments[pid].length) delete state.photoComments[pid];
+        persistState();
+        refreshPhotoUI(pid);
+        showToast('사진 댓글을 삭제했어요');
+      }
+    });
+  }
+
+  /* ── 가상 일러스트 데모 (Canvas · 실존 인물 사진 절대 금지) ── */
+  function albRR(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function albMosaicPx(ctx, x, y, w, h, block) {
+    var W = ctx.canvas.width, H = ctx.canvas.height;
+    x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y));
+    w = Math.min(W - x, Math.round(w)); h = Math.min(H - y, Math.round(h));
+    if (w < 4 || h < 4) return;
+    block = Math.max(4, Math.round(block) || 8);
+    var bw = Math.max(1, Math.round(w / block)), bh = Math.max(1, Math.round(h / block));
+    var t = document.createElement('canvas'); t.width = bw; t.height = bh;
+    var tc = t.getContext('2d');
+    tc.imageSmoothingEnabled = true;
+    tc.drawImage(ctx.canvas, x, y, w, h, 0, 0, bw, bh);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(t, 0, 0, bw, bh, x, y, w, h);
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15,20,30,.10)'; ctx.lineWidth = 1;
+    var stepX = w / bw, stepY = h / bh;
+    for (var gx = 1; gx < bw; gx++) { var px = Math.round(x + gx * stepX) + .5; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke(); }
+    for (var gy = 1; gy < bh; gy++) { var py = Math.round(y + gy * stepY) + .5; ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke(); }
+    ctx.restore();
+  }
+  function albDemoKid(ctx, cx, baseY, s, shirt, hair, skin) {
+    ctx.fillStyle = shirt;
+    albRR(ctx, cx - 38 * s, baseY - 96 * s, 76 * s, 96 * s, 22 * s); ctx.fill();
+    albRR(ctx, cx - 52 * s, baseY - 86 * s, 18 * s, 62 * s, 9 * s); ctx.fill();
+    albRR(ctx, cx + 34 * s, baseY - 86 * s, 18 * s, 62 * s, 9 * s); ctx.fill();
+    ctx.fillStyle = skin;
+    albRR(ctx, cx - 10 * s, baseY - 112 * s, 20 * s, 22 * s, 8 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.moveTo(cx - 16 * s, baseY - 96 * s); ctx.lineTo(cx, baseY - 78 * s); ctx.lineTo(cx + 16 * s, baseY - 96 * s); ctx.closePath(); ctx.fill();
+    var hy = baseY - 136 * s, hr = 29 * s;
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(cx, hy, hr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(cx, hy - 2 * s, hr + 1.5 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, hy - 12 * s, hr * 0.95, hr * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+    // 기본 자동 블러(모자이크) — 데모 샘플도 얼굴은 가려져 있음
+    albMosaicPx(ctx, cx - hr - 3 * s, hy - hr - 2 * s, (hr + 3 * s) * 2, (hr + 3 * s) * 2, Math.max(6, Math.round(hr / 2.6)));
+  }
+  function albDemoGradKid(ctx, cx, baseY, s, skin, hair, opts) {
+    opts = opts || {};
+    ctx.fillStyle = opts.gown || '#2C3550';
+    ctx.beginPath();
+    ctx.moveTo(cx - 44 * s, baseY);
+    ctx.lineTo(cx - 26 * s, baseY - 122 * s);
+    ctx.quadraticCurveTo(cx, baseY - 138 * s, cx + 26 * s, baseY - 122 * s);
+    ctx.lineTo(cx + 44 * s, baseY);
+    ctx.closePath(); ctx.fill();
+    // 숄(스톨)
+    ctx.fillStyle = opts.stole || '#F2C94C';
+    ctx.beginPath(); ctx.moveTo(cx - 26 * s, baseY - 122 * s); ctx.lineTo(cx - 14 * s, baseY - 118 * s); ctx.lineTo(cx - 24 * s, baseY - 66 * s); ctx.lineTo(cx - 36 * s, baseY - 70 * s); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + 26 * s, baseY - 122 * s); ctx.lineTo(cx + 14 * s, baseY - 118 * s); ctx.lineTo(cx + 24 * s, baseY - 66 * s); ctx.lineTo(cx + 36 * s, baseY - 70 * s); ctx.closePath(); ctx.fill();
+    // 흰 깃
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(cx - 16 * s, baseY - 120 * s); ctx.lineTo(cx, baseY - 98 * s); ctx.lineTo(cx + 16 * s, baseY - 120 * s); ctx.closePath(); ctx.fill();
+    // 목 + 얼굴
+    ctx.fillStyle = skin;
+    albRR(ctx, cx - 9 * s, baseY - 136 * s, 18 * s, 22 * s, 8 * s); ctx.fill();
+    var hy = baseY - 156 * s, hr = 25 * s;
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(cx, hy, hr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(cx, hy - 2 * s, hr + 1.5 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, hy - 12 * s, hr * 0.92, hr * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    // 기본 자동 블러(모자이크)
+    albMosaicPx(ctx, cx - hr - 3 * s, hy - hr - 2 * s, (hr + 3 * s) * 2, (hr + 3 * s) * 2, Math.max(6, Math.round(hr / 2.4)));
+    // 학사모
+    ctx.fillStyle = opts.cap || '#1B2238';
+    albRR(ctx, cx - 12 * s, hy - hr - 15 * s, 24 * s, 12 * s, 4 * s); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - 42 * s, hy - hr - 16 * s); ctx.lineTo(cx, hy - hr - 34 * s);
+    ctx.lineTo(cx + 42 * s, hy - hr - 16 * s); ctx.lineTo(cx, hy - hr - 4 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = opts.tassel || '#F2C94C'; ctx.lineWidth = 3 * s; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, hy - hr - 22 * s); ctx.lineTo(cx + 34 * s, hy - hr - 18 * s); ctx.lineTo(cx + 38 * s, hy - hr + 6 * s); ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+  function albSamplePill(ctx, W, H) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(15,20,30,.62)';
+    albRR(ctx, 12, H - 36, 196, 24, 12); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('SAMPLE · 가상 일러스트', 22, H - 19);
+    ctx.restore();
+  }
+  function demoAlbumDataUrl(variant) {
+    variant = ((Number(variant) || 1) - 1) % 4 + 1;
+    if (demoAlbumCache['a' + variant]) return demoAlbumCache['a' + variant];
+    var W = 600, H = 420;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var g;
+    var hairs = ['#3B2A20', '#2B2B33', '#4A3220', '#2B2B33', '#3B2A20', '#4A3220'];
+    var skins = ['#F7D3B5', '#F2C7A5', '#F9DAC0', '#EFBE9C', '#F7D3B5', '#F3CDAE'];
+    if (variant === 1) {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#FFE3A8'); g.addColorStop(0.55, '#FFF4DC'); g.addColorStop(1, '#FFF9EE');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#FFC94D'; ctx.beginPath(); ctx.arc(500, 74, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
+      ctx.beginPath(); ctx.arc(110, 78, 20, 0, Math.PI * 2); ctx.arc(140, 70, 26, 0, Math.PI * 2); ctx.arc(174, 82, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#EADBC4'; ctx.fillRect(170, 130, 260, 150);
+      ctx.fillStyle = '#C9B18E'; ctx.beginPath(); ctx.moveTo(150, 132); ctx.lineTo(300, 84); ctx.lineTo(450, 132); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9FC5E8';
+      for (var r = 0; r < 2; r++) for (var c = 0; c < 5; c++) ctx.fillRect(192 + c * 46, 152 + r * 46, 28, 30);
+      ctx.fillStyle = '#8B6F4E'; ctx.fillRect(284, 226, 32, 54);
+      var cols = ['#EF5350', '#FBC02D', '#4C9DFF', '#26A69A', '#AB47BC'];
+      ctx.strokeStyle = '#B08968'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 26); ctx.quadraticCurveTo(300, 64, 600, 26); ctx.stroke();
+      for (var i = 0; i < 10; i++) {
+        var tx = 30 + i * 60, ty = 30 + Math.sin((i / 9) * Math.PI) * 30;
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.beginPath(); ctx.moveTo(tx - 13, ty); ctx.lineTo(tx + 13, ty); ctx.lineTo(tx, ty + 26); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#A9D18E'; ctx.fillRect(0, 280, W, 140);
+      ctx.fillStyle = '#E8A87C'; ctx.beginPath(); ctx.ellipse(300, 392, 270, 62, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(300, 392, 236, 48, 0, 0, Math.PI * 2); ctx.stroke();
+      var shirts1 = ['#4C9DFF', '#EF6C6C', '#7E57C2', '#26A69A', '#F2A63B', '#EC5F8E'];
+      for (var k = 0; k < 5; k++) albDemoKid(ctx, 92 + k * 104, 372 - (k % 2) * 6, 1.0, shirts1[k], hairs[k], skins[k]);
+    } else if (variant === 2) {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#F6EBD8'); g.addColorStop(1, '#EADCC4');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#C9A27A'; ctx.fillRect(0, 330, W, 90);
+      ctx.fillStyle = 'rgba(0,0,0,.06)'; for (var fx = 0; fx < W; fx += 60) ctx.fillRect(fx, 330, 2, 90);
+      ctx.fillStyle = '#8B5E3C'; albRR(ctx, 120, 48, 360, 196, 10); ctx.fill();
+      ctx.fillStyle = '#2F6B5A'; albRR(ctx, 132, 60, 336, 172, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(170, 106); ctx.lineTo(330, 106); ctx.moveTo(170, 136); ctx.lineTo(400, 136); ctx.moveTo(170, 166); ctx.lineTo(290, 166); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(390, 100, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(390, 100); ctx.lineTo(390, 88); ctx.moveTo(390, 100); ctx.lineTo(400, 104); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(300, 34, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7A6A55'; ctx.lineWidth = 3; ctx.stroke();
+      var shirts2 = ['#FFFFFF', '#CFE2FF', '#FFE0B2', '#D7F0DC', '#FFD6E0'];
+      for (var k2 = 0; k2 < 5; k2++) albDemoKid(ctx, 88 + k2 * 106, 356, 0.86, shirts2[k2], hairs[k2 % hairs.length], skins[k2 % skins.length]);
+      ctx.fillStyle = '#8B5A2B'; albRR(ctx, 34, 344, 532, 24, 6); ctx.fill();
+      ctx.fillStyle = '#6D4520'; ctx.fillRect(60, 368, 14, 52); ctx.fillRect(526, 368, 14, 52);
+    } else if (variant === 3) {
+      g = ctx.createLinearGradient(0, 0, 0, 260);
+      g.addColorStop(0, '#8FD3FF'); g.addColorStop(1, '#DDF3FF');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, 260);
+      ctx.fillStyle = '#FFD45E'; ctx.beginPath(); ctx.arc(94, 70, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5A7184'; ctx.lineWidth = 3;
+      [[210, 70], [242, 52], [470, 92]].forEach(function (p) {
+        ctx.beginPath(); ctx.arc(p[0] - 8, p[1], 8, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(p[0] + 8, p[1], 8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      });
+      ctx.fillStyle = '#4FAEE0'; ctx.fillRect(0, 210, W, 90);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+      for (var wv = 0; wv < 4; wv++) {
+        ctx.beginPath();
+        for (var wx = 0; wx <= W; wx += 12) { var wy = 228 + wv * 18 + Math.sin(wx / 22 + wv) * 4; if (wx === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy); }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#F4E2B8'; ctx.beginPath(); ctx.moveTo(0, 300); ctx.quadraticCurveTo(300, 270, 600, 300); ctx.lineTo(600, 420); ctx.lineTo(0, 420); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFD54F'; albRR(ctx, 396, 150, 176, 92, 18); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; albRR(ctx, 412, 166, 52, 34, 6); ctx.fill(); albRR(ctx, 474, 166, 52, 34, 6); ctx.fill();
+      ctx.fillStyle = '#37474F'; ctx.beginPath(); ctx.arc(440, 246, 16, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(528, 246, 16, 0, Math.PI * 2); ctx.fill();
+      var shirts3 = ['#FF8A65', '#4FC3F7', '#AED581', '#BA68C8', '#FFD54F'];
+      for (var k3 = 0; k3 < 5; k3++) {
+        var kx = 78 + k3 * 100, ky = 390 - (k3 % 2) * 8;
+        albDemoKid(ctx, kx, ky, 0.96, shirts3[k3], hairs[k3], skins[k3]);
+        ctx.fillStyle = '#F5E1A4'; ctx.beginPath(); ctx.ellipse(kx, ky - 148, 44, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(kx, ky - 152, 20, Math.PI, 0); ctx.fill();
+      }
+    } else {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#151B3D'); g.addColorStop(0.6, '#2A2358'); g.addColorStop(1, '#3A2A5C');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var rnd = mulberry32(7711);
+      for (var st = 0; st < 46; st++) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.6).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(rnd() * W, rnd() * 220, 1 + rnd() * 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      var beams = [[120, '#FF5A8A'], [300, '#5AA9FF'], [480, '#FFD45E']];
+      beams.forEach(function (b) {
+        ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = b[1];
+        ctx.beginPath(); ctx.moveTo(b[0], 0); ctx.lineTo(b[0] - 110, 420); ctx.lineTo(b[0] + 110, 420); ctx.closePath(); ctx.fill(); ctx.restore();
+      });
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(0, 300, W, 120);
+      var shirts4 = ['#F06292', '#64B5F6', '#81C784', '#FFB74D', '#BA68C8', '#4DD0E1'];
+      for (var k4 = 0; k4 < 6; k4++) {
+        var kx4 = 56 + k4 * 98, ky4 = 396 - (k4 % 2) * 8;
+        albDemoKid(ctx, kx4, ky4, 0.9, shirts4[k4], hairs[k4 % hairs.length], skins[k4 % skins.length]);
+        ctx.strokeStyle = k4 % 2 ? '#7CFCD8' : '#FF8FB1'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(kx4 + 30, ky4 - 80); ctx.lineTo(kx4 + 42, ky4 - 128); ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+    }
+    albSamplePill(ctx, W, H);
+    var url = cv.toDataURL('image/jpeg', ALBUM_JPEG_Q);
+    demoAlbumCache['a' + variant] = url;
+    return url;
+  }
+  function demoGradDataUrl(variant) {
+    var v = ((Number(variant) || 5) - 5) % 4; if (v < 0) v += 4; v += 1;
+    var key = 'g' + v;
+    if (demoAlbumCache[key]) return demoAlbumCache[key];
+    var W = 480, H = 480;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var g, hairs = ['#3B2A20', '#2B2B33', '#4A3220'], skins = ['#F7D3B5', '#F2C7A5', '#F9DAC0'];
+    var gowns = ['#232B45', '#3A2C55', '#1F3340'];
+    var stoles = ['#F2C94C', '#7CE0C3', '#FF9AA8'];
+    if (v === 1) {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#FFD39A'); g.addColorStop(0.55, '#FFB79C'); g.addColorStop(1, '#FFE9D6');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#FFE08A'; ctx.beginPath(); ctx.arc(376, 104, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#EBD3B8'; ctx.fillRect(70, 196, 340, 150);
+      ctx.fillStyle = '#C9AE8C'; ctx.beginPath(); ctx.moveTo(50, 198); ctx.lineTo(240, 140); ctx.lineTo(430, 198); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFE9C9'; for (var w = 0; w < 4; w++) { albRR(ctx, 100 + w * 74, 226, 40, 46, 6); ctx.fill(); }
+      ctx.fillStyle = '#8B6F4E'; ctx.fillRect(222, 292, 36, 54);
+      ctx.fillStyle = '#6FA86B'; ctx.beginPath(); ctx.arc(28, 330, 58, 0, Math.PI * 2); ctx.arc(452, 330, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#C98A63'; ctx.fillRect(0, 410, W, 70);
+      ctx.fillStyle = '#E2B58C'; ctx.beginPath(); ctx.moveTo(150, 480); ctx.lineTo(220, 410); ctx.lineTo(260, 410); ctx.lineTo(330, 480); ctx.closePath(); ctx.fill();
+      for (var pf = 0; pf < 16; pf++) { ctx.fillStyle = pf % 2 ? 'rgba(255,190,205,.85)' : 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(30 + (pf * 97) % 440, 40 + (pf * 53) % 200, 5, 3, pf, 0, Math.PI * 2); ctx.fill(); }
+      albDemoGradKid(ctx, 240, 462, 1.28, skins[0], hairs[0], { gown: gowns[0], stole: stoles[0] });
+    } else if (v === 2) {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#9AD8FF'); g.addColorStop(1, '#E8F6FF');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.arc(110, 90, 26, 0, Math.PI * 2); ctx.arc(150, 80, 34, 0, Math.PI * 2); ctx.arc(196, 94, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#C9AE8C'; ctx.fillRect(90, 230, 300, 120);
+      ctx.fillStyle = '#E4D2B8'; ctx.beginPath(); ctx.moveTo(70, 232); ctx.lineTo(240, 176); ctx.lineTo(410, 232); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#A9D18E'; ctx.fillRect(0, 368, W, 112);
+      var rnd2 = mulberry32(202);
+      var cc = ['#EF5350', '#FBC02D', '#4C9DFF', '#26A69A', '#AB47BC', '#FF8A65'];
+      for (var cf = 0; cf < 34; cf++) { ctx.fillStyle = cc[cf % cc.length]; ctx.save(); ctx.translate(rnd2() * W, rnd2() * 330); ctx.rotate(rnd2() * 3); ctx.fillRect(-5, -2.5, 10 + rnd2() * 6, 5); ctx.restore(); }
+      albDemoGradKid(ctx, 158, 448, 1.12, skins[1], hairs[1], { gown: gowns[1], stole: stoles[1] });
+      albDemoGradKid(ctx, 330, 454, 1.12, skins[2], hairs[2], { gown: gowns[0], stole: stoles[0] });
+    } else if (v === 3) {
+      ctx.fillStyle = '#F3E6CF'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#BEE3FF'; albRR(ctx, 54, 44, 210, 196, 10); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(110, 110, 24, 0, Math.PI * 2); ctx.arc(144, 102, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#C8B08C'; ctx.lineWidth = 8; ctx.strokeRect(54, 44, 210, 196);
+      ctx.beginPath(); ctx.moveTo(159, 44); ctx.lineTo(159, 240); ctx.moveTo(54, 142); ctx.lineTo(264, 142); ctx.stroke();
+      ctx.fillStyle = '#2F6B5A'; albRR(ctx, 300, 60, 136, 164, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(322, 100); ctx.lineTo(414, 100); ctx.moveTo(322, 128); ctx.lineTo(398, 128); ctx.moveTo(322, 156); ctx.lineTo(380, 156); ctx.stroke();
+      ctx.fillStyle = '#C9A27A'; ctx.fillRect(0, 420, W, 60);
+      albDemoGradKid(ctx, 176, 468, 1.25, skins[0], hairs[2], { gown: gowns[0], stole: stoles[2] });
+      // 졸업장 두루마리
+      ctx.save(); ctx.translate(262, 336); ctx.rotate(-0.42);
+      ctx.fillStyle = '#FFFFFF'; albRR(ctx, -40, -11, 80, 22, 10); ctx.fill();
+      ctx.fillStyle = '#EF5350'; ctx.fillRect(-5, -11, 10, 22);
+      ctx.restore();
+    } else {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#141A38'); g.addColorStop(0.6, '#332B5C'); g.addColorStop(1, '#3A2A5C');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var rnd3 = mulberry32(884);
+      for (var st3 = 0; st3 < 60; st3++) { ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd3() * 0.6).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(rnd3() * W, rnd3() * 300, 1 + rnd3() * 1.5, 0, Math.PI * 2); ctx.fill(); }
+      [[112, 112, '#FFD45E'], [368, 96, '#FF7CA8'], [240, 60, '#7CD8FF']].forEach(function (fw) {
+        ctx.strokeStyle = fw[2]; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
+        for (var a = 0; a < 12; a++) { var ang = a * Math.PI / 6; ctx.beginPath(); ctx.moveTo(fw[0] + Math.cos(ang) * 12, fw[1] + Math.sin(ang) * 12); ctx.lineTo(fw[0] + Math.cos(ang) * 34, fw[1] + Math.sin(ang) * 34); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      });
+      ctx.fillStyle = '#1E2340'; ctx.fillRect(0, 388, W, 92);
+      albDemoGradKid(ctx, 104, 462, 1.0, skins[1], hairs[0], { gown: gowns[0], stole: stoles[0] });
+      albDemoGradKid(ctx, 240, 470, 1.12, skins[0], hairs[1], { gown: gowns[1], stole: stoles[1] });
+      albDemoGradKid(ctx, 376, 462, 1.0, skins[2], hairs[2], { gown: gowns[2], stole: stoles[2] });
+    }
+    albSamplePill(ctx, W, H);
+    var url = cv.toDataURL('image/jpeg', ALBUM_JPEG_Q);
+    demoAlbumCache[key] = url;
+    return url;
+  }
+  function albumSrc(ph) {
+    if (!ph) return '';
+    if (ph.demo) return ph.kind === 'grad' ? demoGradDataUrl(ph.variant) : demoAlbumDataUrl(ph.variant);
+    return ph.dataUrl || '';
+  }
+
+  /* ── 동창회 모임 카드 안 졸업앨범 섹션 ── */
+  function albumGalleryHtml(g) {
+    var list = albumPhotos(g.id);
+    if (!list.length) return '<div class="album-empty">아직 앨범 사진이 없어요. 첫 추억을 안전하게 올려 보세요.</div>';
+    return '<div class="album-grid">' + list.map(function (ph) { return albumCardHtml(ph, g); }).join('') + '</div>';
+  }
+  function albumCardHtml(ph, g) {
+    var mine = ph.by === 'user';
+    return '<article class="album-card' + (ph.demo ? ' demo' : '') + '" data-album-id="' + esc(ph.id) + '">' +
+      '<button class="album-thumb-btn" type="button" data-photo-open="' + esc(ph.id) + '" aria-label="' + esc(ph.title || '졸업앨범 추억') + ' 크게 보기">' +
+        '<span class="album-thumb">' +
+          '<img src="' + albumSrc(ph) + '" alt="' + esc(ph.title || '졸업앨범 추억') + '" loading="lazy">' +
+          '<span class="album-tag">' + (ph.demo ? '가상 일러스트 · 자동 블러' : '모자이크 합성 저장') + '</span>' +
+          (ph.profileId ? '<span class="album-link-tag">📸 그때 그 시절</span>' : '') +
+        '</span>' +
+      '</button>' +
+      '<div class="album-info"><b>' + esc(ph.title || '졸업앨범 추억') + '</b><small>' + (ph.year ? esc(ph.year) + ' · ' : '') + (mine ? '내가 올린 사진' : '모임 앨범') + '</small></div>' +
+      '<div class="album-stats">' + photoLikeBtnHtml(ph) + photoCmtBtnHtml(ph) + '</div>' +
+      '<div class="album-card-btns">' +
+        (mine
+          ? '<button class="alb-btn danger" type="button" data-album-del="' + esc(ph.id) + '" data-album-gid="' + esc(g.id) + '">삭제</button>'
+          : '<button class="alb-btn report" type="button" data-album-report="' + esc(ph.id) + '" data-album-gid="' + esc(g.id) + '">내 사진 삭제 요청(신고)</button>') +
+      '</div>' +
+    '</article>';
+  }
+  function albumBlockHtml(g) {
+    var list = albumPhotos(g.id);
+    return '<div class="gc-sub-title"><span>📸 졸업앨범 (' + list.length + '장)</span><small>' + esc(ALBUM_SAFE_CHIPS.join(' · ')) + '</small></div>' +
+      '<div class="album-box" aria-label="졸업앨범">' +
+        '<div class="album-safe" role="note">' +
+          '<span class="alb-chip">🔒 초대코드 모임 전용</span><span class="alb-chip">🌫️ 기본 블러 보호</span><span class="alb-chip">🚫 외부 유포 금지</span>' +
+        '</div>' +
+        albumGalleryHtml(g) +
+        '<button class="btn btn-gold album-upload-btn" type="button" data-album-upload="' + esc(g.id) + '">+ 앨범 사진 올리기</button>' +
+      '</div>';
+  }
+
+  /* ── 프로필 상세 시트: 📸 졸업사진 코너 (그때 vs 지금) ── */
+  function renderGradBox(p) {
+    if (!el.gradBody || !p) return;
+    var gps = profileGradPhotos(p.id);
+    var primary = gps[0] || null;
+    var sig = p.id + '|' + (primary ? primary.id : '-') + '|' + (p.photo ? (p.photo.length + ':' + p.photo.slice(-18)) : '0') + '|' + gps.length + '|' + (p.user ? 'u' : 's');
+    if (el.gradBody.dataset.sig === sig) return;
+    el.gradBody.dataset.sig = sig;
+    var isMe = !!p.user;
+    var nm = displayName(p);
+    var whenHtml;
+    if (primary) {
+      whenHtml = '<div class="grad-photo grad-when-img">' +
+        '<img src="' + albumSrc(primary) + '" alt="' + esc(primary.title || '졸업사진') + '">' +
+        '<button class="grad-open-btn" type="button" data-photo-open="' + esc(primary.id) + '" aria-label="졸업사진 크게 보기">크게 보기</button>' +
+      '</div>' +
+      '<div class="grad-cap">' + esc(primary.title || '졸업사진') + (primary.year ? ' · ' + esc(primary.year) : '') + '</div>' +
+      '<div class="grad-photo-acts">' + photoLikeBtnHtml(primary) + photoCmtBtnHtml(primary) + '</div>' +
+      (gps.length > 1 ? '<div class="grad-extra">' + gps.slice(1, 4).map(function (ph) {
+        return '<button class="grad-extra-thumb" type="button" data-photo-open="' + esc(ph.id) + '" aria-label="졸업사진 더 보기"><img src="' + albumSrc(ph) + '" alt=""></button>';
+      }).join('') + '</div>' : '');
+    } else {
+      whenHtml = '<div class="grad-photo grad-empty-photo">' +
+        '<span class="grad-ph">' + (isMe ? '아직 졸업사진이 없어요<br><small>안전 모자이크 에디터로 올려 보세요</small>' : '등록된 졸업사진이 없어요') + '</span>' +
+      '</div>';
+    }
+    if (isMe) {
+      whenHtml += '<button class="btn btn-gold grad-btn" type="button" data-grad-upload="' + esc(p.id) + '">' + (primary ? '📸 졸업사진 바꾸기' : '📸 졸업사진 올리기') + '</button>';
+    }
+    var nowHtml;
+    if (p.photo) {
+      nowHtml = '<div class="grad-photo grad-now-img"><img src="' + p.photo + '" alt="' + esc(nm) + ' 지금 근황"></div>' +
+        '<div class="grad-cap">지금 근황 · 프로필 사진</div>';
+    } else {
+      nowHtml = '<div class="grad-photo grad-now-empty" style="' + avatarStyle(nm) + '">' +
+        '<span class="grad-initial" aria-hidden="true">' + esc(firstChar(nm)) + '</span>' +
+        '<small>' + (isMe ? '프로필 사진을 올려 보세요' : '근황 사진 미등록') + '</small>' +
+      '</div>' +
+      '<div class="grad-cap">' + (isMe ? '지금 · 아직 사진 없음' : '지금 · 근황 미등록') + '</div>';
+    }
+    if (isMe) {
+      nowHtml += '<div class="grad-photo-acts grad-now-acts">' +
+        '<button class="grad-mini-btn" type="button" data-profc-photo-pick="1">' + (p.photo ? '🖼 프로필 사진 변경' : '🖼 프로필 사진 올리기') + '</button>' +
+        (p.photo ? '<button class="grad-mini-btn del" type="button" data-profc-photo-del="1">삭제</button>' : '') +
+      '</div>';
+    }
+    var html = '<div class="grad-grid">' +
+      '<div class="grad-col"><div class="grad-col-head"><span class="grad-when">그때</span><small>졸업사진</small></div>' + whenHtml + '</div>' +
+      '<div class="grad-col"><div class="grad-col-head"><span class="grad-when now">지금</span><small>프로필 사진 · 근황</small></div>' + nowHtml + '</div>' +
+    '</div>';
+    if (primary) html += photoCommentsBoxHtml(primary.id);
+    el.gradBody.innerHTML = html;
+  }
+  function renderDetailAlbum(p) {
+    if (!el.dAlbum || !el.dAlbumThumbs) return;
+    var photos = p ? profileLinkedAlbumPhotos(p.id) : [];
+    if (!photos.length) { el.dAlbum.hidden = true; el.dAlbumThumbs.innerHTML = ''; return; }
+    el.dAlbum.hidden = false;
+    el.dAlbumThumbs.innerHTML = photos.slice(0, 6).map(function (ph) {
+      var g = ph.groupId ? findGroupById(ph.groupId) : null;
+      return '<button class="d-album-thumb" type="button" data-photo-open="' + esc(ph.id) + '" aria-label="' + esc(ph.title || '그때 그 시절') + ' 보기">' +
+        '<img src="' + albumSrc(ph) + '" alt="' + esc(ph.title || '그때 그 시절') + '" loading="lazy">' +
+        '<span>' + esc(ph.year || (g ? String(g.gradYear) : '')) + '</span></button>';
+    }).join('');
+  }
+
+  /* ── 사진 상세 모달 (크게 보기 · 좋아요 · 댓글) ── */
+  function openPhotoModal(pid) {
+    var ph = findPhoto(pid);
+    if (!ph) return;
+    photoPhotoId = pid;
+    renderPhotoModal();
+    openModal('photoModal');
+  }
+  function renderPhotoModal() {
+    var ph = photoPhotoId ? findPhoto(photoPhotoId) : null;
+    if (!ph || !el.photoTitle) return;
+    el.photoTitle.textContent = ph.title || '졸업앨범 추억';
+    el.photoImg.src = albumSrc(ph);
+    el.photoImg.alt = ph.title || '졸업앨범 추억';
+    var g = ph.kind === 'album' && ph.groupId ? findGroupById(ph.groupId) : null;
+    var owner = ph.kind === 'grad' && ph.profileId ? findProfile(ph.profileId) : null;
+    var meta = [];
+    if (ph.year) meta.push(esc(ph.year));
+    if (g) meta.push(esc(groupName(g)) + ' 졸업앨범');
+    if (owner) meta.push(esc(displayName(owner)) + ' 졸업사진');
+    meta.push(ph.demo ? '가상 일러스트 · 자동 블러 샘플' : '모자이크 합성 저장 · 원본 미보관');
+    el.photoMeta.innerHTML = meta.map(function (m) { return '<span class="photo-chip">' + m + '</span>'; }).join('');
+    var acts = photoLikeBtnHtml(ph);
+    if (ph.kind === 'album') {
+      acts += (ph.by === 'user'
+        ? '<button class="alb-btn danger photo-del" type="button" data-album-del="' + esc(ph.id) + '" data-album-gid="' + esc(ph.groupId) + '">삭제</button>'
+        : '<button class="alb-btn report photo-del" type="button" data-album-report="' + esc(ph.id) + '" data-album-gid="' + esc(ph.groupId) + '">내 사진 삭제 요청(신고)</button>');
+    }
+    el.photoActions.innerHTML = acts;
+    el.photoComments.innerHTML = photoCommentsBoxHtml(ph.id);
+  }
+
+  /* ── 모임 앨범 사진 삭제 · 삭제 요청(신고) ── */
+  function askDeleteAlbumPhoto(gid, pid) {
+    var ph = findPhoto(pid);
+    if (!ph || ph.by !== 'user') return;
+    askConfirm({
+      title: '내 앨범 사진 삭제',
+      desc: '내가 올린 사진 ‘' + (ph.title || '졸업앨범 추억') + '’을 삭제할까요? 삭제하면 되돌릴 수 없어요.',
+      okText: '삭제', danger: true,
+      onOk: function () { deleteAlbumPhoto(gid, pid); }
+    });
+  }
+  function deleteAlbumPhoto(gid, pid) {
+    var ph = findPhoto(pid);
+    if (!ph) return;
+    delete state.photos[pid];
+    if (state.photoComments && state.photoComments[pid]) delete state.photoComments[pid];
+    persistState();
+    if (photoPhotoId === pid) { photoPhotoId = null; closeModal('photoModal'); }
+    renderAll();
+    showToast('앨범 사진을 삭제했어요');
+  }
+  function askReportAlbumPhoto(gid, pid) {
+    var ph = findPhoto(pid);
+    if (!ph) return;
+    askConfirm({
+      title: '내 사진 삭제 요청(신고)',
+      desc: '이 사진에 내 얼굴이 동의 없이 담겨 있다면 삭제를 요청할 수 있어요. 요청 즉시 이 기기에서 사진이 가려지고 삭제 요청 기록이 남습니다.',
+      okText: '삭제 요청', danger: true,
+      onOk: function () { reportAlbumPhoto(gid, pid); }
+    });
+  }
+  function reportAlbumPhoto(gid, pid) {
+    var ph = findPhoto(pid);
+    if (!ph) return;
+    delete state.photos[pid];
+    if (state.photoComments && state.photoComments[pid]) delete state.photoComments[pid];
+    state.albumReports.push({ at: Date.now(), photoId: pid, groupId: gid, title: ph.title || '', by: ph.by || 'demo' });
+    if (state.albumReports.length > 200) state.albumReports = state.albumReports.slice(-200);
+    persistState();
+    if (photoPhotoId === pid) { photoPhotoId = null; closeModal('photoModal'); }
+    renderAll();
+    showToast('삭제 요청 접수 · 이 기기에서 사진을 가렸어요');
+  }
+
+  /* ── 원탭 안전 업로드 · 모자이크 에디터 모달 ── */
+  var albClickGuard = 0;
+  function setAlbumError(msg) {
+    if (!el.albumError) return;
+    el.albumError.textContent = msg || '';
+    el.albumError.hidden = !msg;
+  }
+  function setAlbumNote(msg) {
+    if (el.albumDetectNote) el.albumDetectNote.textContent = msg || '';
+  }
+  function updateAlbumBoxCount() {
+    if (!el.albumBoxCount) return;
+    var on = 0, off = 0;
+    albBoxes.forEach(function (b) { if (b.on) on++; else off++; });
+    el.albumBoxCount.textContent = '블러 ON ' + on + '개 · 공개(내 얼굴) ' + off + '개';
+  }
+  function albumResetEditor() {
+    albSrc = null; albBoxes = []; albDrag = null;
+    if (el.albumEditor) el.albumEditor.hidden = true;
+    if (el.albumPicker) el.albumPicker.hidden = false;
+    if (el.albumFileInput) el.albumFileInput.value = '';
+    if (el.albumTitle) el.albumTitle.value = '';
+    if (el.albumYear) el.albumYear.value = '';
+    if (el.albumChkBlur) el.albumChkBlur.checked = false;
+    if (el.albumChkAgree) el.albumChkAgree.checked = false;
+    if (el.albumChkLink) el.albumChkLink.checked = false;
+    if (el.albumBoxes) el.albumBoxes.innerHTML = '';
+    if (el.albumCanvas) { try { el.albumCanvas.getContext('2d').clearRect(0, 0, el.albumCanvas.width, el.albumCanvas.height); } catch (e) { } }
+    if (el.albumDetectNote) setAlbumNote('얼굴을 탭하거나 드래그해 블러 박스를 추가하세요 · 박스를 탭하면 블러 ON ↔ 공개(내 얼굴) 전환');
+    if (el.albumBoxCount) el.albumBoxCount.textContent = '';
+    if (el.albumPickerHint) el.albumPickerHint.textContent = '최대 960px로 자동 축소 · 모자이크 합성본 JPEG만 저장 · 원본 미보관';
+    setAlbumError('');
+  }
+  function updateAlbumEditorLabels() {
+    var isGrad = !!(albumTarget && albumTarget.type === 'grad');
+    var mine = getUserProfile();
+    if (el.albumModalTitle) el.albumModalTitle.textContent = isGrad ? '📸 졸업사진 올리기' : '📸 졸업앨범 사진 올리기';
+    if (el.albumModalDesc) {
+      el.albumModalDesc.innerHTML = isGrad
+        ? '내 프로필 <b>졸업사진(그때)</b>으로 저장돼요. 얼굴은 <b>기본 모자이크</b>로 가린 뒤 <b>합성된 사진만</b> 저장되고 원본은 저장되지 않아요.'
+        : '얼굴은 <b>기본 모자이크</b>로 가린 뒤, <b>모자이크가 합성된 사진만</b> 저장돼요. 원본은 저장되지 않아요.';
+    }
+    if (el.albumLinkRow) el.albumLinkRow.hidden = isGrad;
+    if (el.albumLinkNote) el.albumLinkNote.hidden = isGrad || !!mine;
+    if (el.albumChkLink) { el.albumChkLink.disabled = isGrad || !mine; if (isGrad || !mine) el.albumChkLink.checked = false; }
+    if (el.albumSaveBtn) el.albumSaveBtn.textContent = isGrad ? '모자이크 합성 · 졸업사진 저장' : '모자이크 합성 · 앨범에 저장';
+    if (el.albumGroupLabel) {
+      var g = albumTarget && albumTarget.type === 'album' ? findGroupById(albumTarget.groupId) : null;
+      el.albumGroupLabel.textContent = g ? '올릴 곳: ' + groupName(g) + ' 졸업앨범' : '올릴 곳: 내 프로필 졸업사진 코너 (그때)'; 
+    }
+  }
+  function openAlbumEditor(target) {
+    if (!target) return;
+    if (target.type === 'album') {
+      if (!findGroupById(target.groupId)) return;
+      albumTarget = { type: 'album', groupId: target.groupId };
+    } else if (target.type === 'grad') {
+      var p = findProfile(target.profileId);
+      if (!p || !p.user) { showToast('내 프로필에서만 졸업사진을 올릴 수 있어요', 'warn'); return; }
+      albumTarget = { type: 'grad', profileId: target.profileId };
+    } else return;
+    albumResetEditor();
+    updateAlbumEditorLabels();
+    openModal('albumModal');
+  }
+  function handleAlbumFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) { setAlbumError('이미지 파일(JPG · PNG · WebP)만 올릴 수 있어요.'); return; }
+    if (file.size > 25 * 1024 * 1024) { setAlbumError('사진이 너무 커요. 25MB 이하 이미지를 선택해 주세요.'); return; }
+    var reader = new FileReader();
+    reader.onerror = function () { setAlbumError('사진을 읽지 못했어요. 다른 사진을 선택해 주세요.'); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { setAlbumError('이미지를 불러올 수 없어요. 다른 사진을 선택해 주세요.'); };
+      img.onload = function () { albumSetupImage(img); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function albumSetupImage(img) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) { setAlbumError('이미지를 불러올 수 없어요. 다른 사진을 선택해 주세요.'); return; }
+    var scale = Math.min(1, ALBUM_MAX_DIM / Math.max(iw, ih));
+    var w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+    var src = document.createElement('canvas'); src.width = w; src.height = h;
+    var sctx = src.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(img, 0, 0, w, h);
+    albSrc = src; albBoxes = [];
+    el.albumCanvas.width = w; el.albumCanvas.height = h;
+    el.albumEditor.hidden = false;
+    el.albumPicker.hidden = true;
+    setAlbumError('');
+    if (el.albumYear && !el.albumYear.value) {
+      if (albumTarget && albumTarget.type === 'album') {
+        var g = findGroupById(albumTarget.groupId);
+        if (g) el.albumYear.value = String(g.gradYear);
+      } else if (albumTarget && albumTarget.type === 'grad') {
+        var pp = findProfile(albumTarget.profileId);
+        var pg = pp && pp.groupId ? findGroupById(pp.groupId) : null;
+        if (pg) el.albumYear.value = String(pg.gradYear);
+      }
+    }
+    albRender();
+    setAlbumNote('얼굴을 탭하거나 드래그해 블러 박스를 추가하세요 · 박스를 탭하면 블러 ON ↔ 공개(내 얼굴) 전환');
+    albumAutoDetect(false);
+  }
+  function albClampBox(b) {
+    b.w = Math.max(0.03, Math.min(1, b.w));
+    b.h = Math.max(0.03, Math.min(1, b.h));
+    b.x = Math.max(0, Math.min(1 - b.w, b.x));
+    b.y = Math.max(0, Math.min(1 - b.h, b.y));
+    return b;
+  }
+  function albMosaicRegion(ctx, b, W, H) {
+    var x = Math.round(b.x * W), y = Math.round(b.y * H);
+    var w = Math.round(b.w * W), h = Math.round(b.h * H);
+    if (w < 4 || h < 4) return;
+    var block = Math.max(8, Math.round(Math.min(w, h) / 9));
+    albMosaicPx(ctx, x, y, w, h, block);
+  }
+  function albRender() {
+    if (!albSrc || !el.albumCanvas) return;
+    var cv = el.albumCanvas, ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(albSrc, 0, 0);
+    albBoxes.forEach(function (b) { if (b.on) albMosaicRegion(ctx, b, cv.width, cv.height); });
+    renderAlbumBoxesDom();
+    updateAlbumBoxCount();
+  }
+  function renderAlbumBoxesDom() {
+    if (!el.albumBoxes) return;
+    el.albumBoxes.innerHTML = albBoxes.map(function (b, i) {
+      var on = b.on;
+      return '<div class="alb-box ' + (on ? 'on' : 'off') + '" data-ambox="' + i + '" role="button" tabindex="0" aria-label="' + (on ? '블러 ON · 눌러서 공개(내 얼굴)로 전환' : '공개(내 얼굴) · 눌러서 블러 ON으로 전환') + '" style="left:' + (b.x * 100).toFixed(2) + '%;top:' + (b.y * 100).toFixed(2) + '%;width:' + (b.w * 100).toFixed(2) + '%;height:' + (b.h * 100).toFixed(2) + '%;">' +
+        '<span class="alb-box-tag">' + (on ? '블러 ON' : '공개(내 얼굴)') + '</span>' +
+        '<button class="alb-box-x" type="button" data-ambox-del="' + i + '" aria-label="블러 박스 삭제">×</button>' +
+      '</div>';
+    }).join('');
+  }
+  function albumAddPresetBoxes() {
+    if (!albSrc) return 0;
+    var presets = [
+      { x: 0.10, y: 0.26, w: 0.24, h: 0.28 },
+      { x: 0.38, y: 0.24, w: 0.24, h: 0.28 },
+      { x: 0.66, y: 0.26, w: 0.24, h: 0.28 }
+    ];
+    var added = 0;
+    presets.forEach(function (p) {
+      var dup = albBoxes.some(function (b) { return Math.abs(b.x - p.x) < 0.05 && Math.abs(b.y - p.y) < 0.05 && Math.abs(b.w - p.w) < 0.05; });
+      if (!dup) { albBoxes.push(albClampBox({ x: p.x, y: p.y, w: p.w, h: p.h, on: true })); added++; }
+    });
+    return added;
+  }
+  function albumAutoDetect(manual) {
+    if (!albSrc) return;
+    function presetFallback(reason) {
+      if (manual) {
+        var n = albumAddPresetBoxes();
+        albRender();
+        setAlbumNote(reason + ' · 얼굴 예상 위치에 블러 박스 ' + n + '개를 추가했어요. 탭하거나 드래그해 맞춰 주세요.');
+      } else {
+        setAlbumNote('얼굴을 탭하거나 드래그해 블러 박스를 추가하세요 · 박스를 탭하면 블러 ON ↔ 공개(내 얼굴) 전환');
+      }
+    }
+    var FD = (typeof window !== 'undefined') ? window.FaceDetector : null;
+    if (typeof FD !== 'function') { presetFallback('이 브라우저는 얼굴 자동 감지를 지원하지 않아요'); return; }
+    try {
+      var det = new FD({ fastMode: true, maxDetectedFaces: 16 });
+      setAlbumNote('얼굴을 자동 감지하는 중…');
+      Promise.resolve(det.detect(el.albumCanvas)).then(function (faces) {
+        if (!albSrc) return;
+        if (!faces || !faces.length) { presetFallback('얼굴을 자동으로 찾지 못했어요'); return; }
+        var W = el.albumCanvas.width, H = el.albumCanvas.height, added = 0;
+        faces.forEach(function (f) {
+          var bb = f && f.boundingBox; if (!bb) return;
+          var pad = 0.22;
+          var x = (bb.x - bb.width * pad) / W, y = (bb.y - bb.height * pad) / H;
+          var w = (bb.width * (1 + pad * 2)) / W, h = (bb.height * (1 + pad * 2)) / H;
+          if (w < 0.02 || h < 0.02) return;
+          albBoxes.push(albClampBox({ x: x, y: y, w: w, h: h, on: true })); added++;
+        });
+        albRender();
+        setAlbumNote(added
+          ? ('얼굴 ' + added + '개를 자동 감지해 기본 블러 박스를 만들었어요 · 공개할 내 얼굴 박스는 탭해서 공개(내 얼굴)로 바꾸세요')
+          : '얼굴을 자동으로 찾지 못했어요 · 얼굴을 탭하거나 드래그해 블러 박스를 추가하세요');
+      }).catch(function () { if (albSrc) presetFallback('얼굴 자동 감지에 실패했어요'); });
+    } catch (e) { presetFallback('얼굴 자동 감지를 시작하지 못했어요'); }
+  }
+  function albumExportDataUrl() {
+    var W = albSrc.width, H = albSrc.height;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(albSrc, 0, 0);
+    albBoxes.forEach(function (b) { if (b.on) albMosaicRegion(ctx, b, W, H); });
+    var url = cv.toDataURL('image/jpeg', ALBUM_JPEG_Q);
+    if (url.length > 750000) url = cv.toDataURL('image/jpeg', 0.55);
+    return url;
+  }
+  function saveAlbumPhoto() {
+    if (!albSrc) { setAlbumError('사진을 먼저 선택해 주세요.'); return; }
+    if (!albBoxes.length) { setAlbumError('얼굴을 가릴 블러 박스를 하나 이상 추가해 주세요. (‘전체 블러 초기화’ 버튼으로 사진 전체를 가릴 수도 있어요)'); return; }
+    var blurOk = !!(el.albumChkBlur && el.albumChkBlur.checked);
+    var agreeOk = !!(el.albumChkAgree && el.albumChkAgree.checked);
+    if (!blurOk || !agreeOk) {
+      setAlbumError(!blurOk ? '‘타인 얼굴 블러 보호 확인’에 체크해 주세요.' : '‘모임 내 추억 열람 전용 · 외부 유포/상업 판매 금지 동의’에 체크해 주세요.');
+      return;
+    }
+    var tgt = albumTarget;
+    if (!tgt) { setAlbumError('저장할 곳을 찾을 수 없어요.'); return; }
+    if (tgt.type === 'album' && !findGroupById(tgt.groupId)) { setAlbumError('모임을 찾을 수 없어요. 모임을 다시 선택해 주세요.'); return; }
+    if (tgt.type === 'grad') {
+      var gp = findProfile(tgt.profileId);
+      if (!gp || !gp.user) { setAlbumError('내 프로필을 찾을 수 없어요.'); return; }
+    }
+    var mine = getUserProfile();
+    var link = tgt.type === 'album' && !!(el.albumChkLink && el.albumChkLink.checked && el.albumChkLink.disabled === false && mine);
+    var dataUrl;
+    try { dataUrl = albumExportDataUrl(); } catch (e) { setAlbumError('사진 저장 중 문제가 생겼어요. 다른 사진으로 다시 시도해 주세요.'); return; }
+    if (!dataUrl || dataUrl.indexOf('data:image/jpeg') !== 0) { setAlbumError('사진을 저장할 수 없어요.'); return; }
+    var title = (el.albumTitle && el.albumTitle.value ? el.albumTitle.value : '').trim().slice(0, ALBUM_TITLE_MAX) || (tgt.type === 'grad' ? '졸업사진' : '졸업앨범 추억');
+    var year = (el.albumYear && el.albumYear.value ? el.albumYear.value : '').trim().replace(/[^0-9]/g, '').slice(0, 4);
+    if (tgt.type === 'album' && albumPhotos(tgt.groupId).length >= ALBUM_MAX_PER_GROUP) {
+      setAlbumError('이 모임 앨범은 최대 ' + ALBUM_MAX_PER_GROUP + '장까지 저장할 수 있어요. 기존 사진을 삭제해 주세요.'); return;
+    }
+    var gradProfile = tgt.type === 'grad' ? findProfile(tgt.profileId) : null;
+    var photo = {
+      id: 'ph_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      kind: tgt.type === 'grad' ? 'grad' : 'album',
+      groupId: tgt.type === 'album' ? tgt.groupId : (gradProfile && gradProfile.groupId ? gradProfile.groupId : null),
+      profileId: tgt.type === 'grad' ? tgt.profileId : (link ? mine.id : null),
+      demo: false, variant: 0, dataUrl: dataUrl, title: title, year: year,
+      by: 'user', createdAt: Date.now(), likeBase: 0, liked: false
+    };
+    var snapPhotos = JSON.stringify(state.photos);
+    var snapCmts = JSON.stringify(state.photoComments);
+    var removed = [];
+    if (tgt.type === 'grad') {
+      Object.keys(state.photos).forEach(function (id) {
+        var p0 = state.photos[id];
+        if (p0.kind === 'grad' && p0.profileId === tgt.profileId) removed.push(id);
+      });
+      removed.forEach(function (id) { delete state.photos[id]; if (state.photoComments) delete state.photoComments[id]; });
+    }
+    state.photos[photo.id] = photo;
+    if (!persistState()) {
+      try { state.photos = JSON.parse(snapPhotos); state.photoComments = JSON.parse(snapCmts); } catch (e) { }
+      setAlbumError('저장 공간이 부족해요. 기존 사진을 삭제한 뒤 다시 시도해 주세요.');
+      return;
+    }
+    closeModal('albumModal');
+    renderAll();
+    if (tgt.type === 'grad') showToast(removed.length ? '졸업사진을 바꿨어요 · 모자이크 합성본으로 저장' : '졸업사진을 저장했어요 · 모자이크 합성본만 보관');
+    else showToast(link ? '모자이크 합성 사진을 저장하고 내 프로필 ‘그때 그 시절’에 연결했어요' : '모자이크 합성 사진을 졸업앨범에 저장했어요');
+  }
+  function albumNormPoint(e) {
+    var r = el.albumBoxes.getBoundingClientRect();
+    var x = r.width ? (e.clientX - r.left) / r.width : 0;
+    var y = r.height ? (e.clientY - r.top) / r.height : 0;
+    return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)), rw: r.width, rh: r.height };
+  }
+  function albumAddBoxFromPoints(a, b) {
+    var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    var w = Math.abs(a.x - b.x), h = Math.abs(a.y - b.y);
+    if (w * a.rw < 14 || h * a.rh < 14) {
+      var bw = Math.min(0.32, 104 / a.rw), bh = Math.min(0.32, 104 / a.rh);
+      x = a.x - bw / 2; y = a.y - bh / 2; w = bw; h = bh;
+    }
+    albBoxes.push(albClampBox({ x: x, y: y, w: w, h: h, on: true }));
+    albRender();
+    setAlbumError('');
+    setAlbumNote('블러 박스를 추가했어요 · 박스를 탭하면 블러 ON ↔ 공개(내 얼굴) 전환, ×로 삭제');
+  }
+  function bindAlbumEditorEvents() {
+    if (!el.albumPickBtn) return;
+    el.albumPickBtn.addEventListener('click', function () { try { el.albumFileInput.click(); } catch (e) { } });
+    el.albumFileInput.addEventListener('change', function () {
+      var f = el.albumFileInput.files && el.albumFileInput.files[0];
+      if (f) handleAlbumFile(f);
+    });
+    el.albumAutoBtn.addEventListener('click', function () { albumAutoDetect(true); });
+    el.albumFullBlurBtn.addEventListener('click', function () {
+      if (!albSrc) return;
+      albBoxes = [{ x: 0, y: 0, w: 1, h: 1, on: true }];
+      albRender();
+      setAlbumError('');
+      setAlbumNote('사진 전체를 블러로 초기화했어요 · 공개할 내 얼굴이 있으면 박스를 탭해 공개(내 얼굴)로 바꾸세요');
+    });
+    el.albumSaveBtn.addEventListener('click', saveAlbumPhoto);
+    el.albumBoxes.addEventListener('click', function (e) {
+      if (Date.now() - albClickGuard < 300) return;
+      var del = e.target.closest('[data-ambox-del]');
+      if (del) {
+        var di = parseInt(del.getAttribute('data-ambox-del'), 10);
+        if (isFinite(di) && di >= 0 && di < albBoxes.length) { albBoxes.splice(di, 1); albRender(); setAlbumError(''); }
+        return;
+      }
+      var box = e.target.closest('[data-ambox]');
+      if (box) {
+        var i = parseInt(box.getAttribute('data-ambox'), 10);
+        if (isFinite(i) && i >= 0 && i < albBoxes.length) { albBoxes[i].on = !albBoxes[i].on; albRender(); }
+      }
+    });
+    el.albumBoxes.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var box = e.target.closest('[data-ambox]');
+      if (!box) return;
+      e.preventDefault();
+      var i = parseInt(box.getAttribute('data-ambox'), 10);
+      if (isFinite(i) && i >= 0 && i < albBoxes.length) { albBoxes[i].on = !albBoxes[i].on; albRender(); }
+    });
+    el.albumBoxes.addEventListener('pointerdown', function (e) {
+      if (e.target !== el.albumBoxes) return;
+      if (e.button != null && e.button !== 0) return;
+      var pt = albumNormPoint(e);
+      albDrag = { x0: pt.x, y0: pt.y, rw: pt.rw, rh: pt.rh, pointerId: e.pointerId };
+      try { el.albumBoxes.setPointerCapture(e.pointerId); } catch (er) { }
+      var ghost = document.createElement('div');
+      ghost.className = 'alb-ghost';
+      ghost.style.left = (pt.x * 100) + '%'; ghost.style.top = (pt.y * 100) + '%';
+      ghost.style.width = '0%'; ghost.style.height = '0%';
+      el.albumBoxes.appendChild(ghost);
+      albDrag.ghost = ghost;
+      e.preventDefault();
+    });
+    el.albumBoxes.addEventListener('pointermove', function (e) {
+      if (!albDrag) return;
+      var pt = albumNormPoint(e);
+      var x = Math.min(albDrag.x0, pt.x), y = Math.min(albDrag.y0, pt.y);
+      var w = Math.abs(pt.x - albDrag.x0), h = Math.abs(pt.y - albDrag.y0);
+      if (albDrag.ghost) {
+        albDrag.ghost.style.left = (x * 100) + '%'; albDrag.ghost.style.top = (y * 100) + '%';
+        albDrag.ghost.style.width = (w * 100) + '%'; albDrag.ghost.style.height = (h * 100) + '%';
+      }
+    });
+    function endDrag(e) {
+      if (!albDrag) return;
+      var d = albDrag; albDrag = null;
+      try { el.albumBoxes.releasePointerCapture(d.pointerId); } catch (er) { }
+      if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+      var pt = albumNormPoint(e);
+      albumAddBoxFromPoints({ x: d.x0, y: d.y0, rw: d.rw, rh: d.rh }, pt);
+      albClickGuard = Date.now();
+    }
+    el.albumBoxes.addEventListener('pointerup', endDrag);
+    el.albumBoxes.addEventListener('pointercancel', function () {
+      if (albDrag && albDrag.ghost && albDrag.ghost.parentNode) albDrag.ghost.parentNode.removeChild(albDrag.ghost);
+      albDrag = null;
+    });
+    [el.albumChkBlur, el.albumChkAgree, el.albumChkLink].forEach(function (c) { if (c) c.addEventListener('change', function () { setAlbumError(''); }); });
+    if (el.albumTitle) el.albumTitle.addEventListener('input', function () { setAlbumError(''); });
+  }
+
+  /* ── 내 프로필 사진 (지금 근황) — 320×320 정사각형 JPEG ── */
+  function renderIpoPhotoPreview() {
+    if (!el.ipoPhotoPrev) return;
+    if (ipoPhotoData) {
+      el.ipoPhotoPrev.innerHTML = '<img src="' + ipoPhotoData + '" alt="내 프로필 사진 미리보기">';
+      el.ipoPhotoPrev.classList.add('has');
+      el.ipoPhotoPrev.dataset.ph = '1';
+    } else {
+      el.ipoPhotoPrev.innerHTML = '사진 없음';
+      el.ipoPhotoPrev.classList.remove('has');
+      delete el.ipoPhotoPrev.dataset.ph;
+    }
+    if (el.ipoPhotoClear) el.ipoPhotoClear.hidden = !ipoPhotoData;
+    if (el.ipoPhotoPick) el.ipoPhotoPick.textContent = ipoPhotoData ? '사진 변경' : '사진 올리기';
+  }
+  function pickProfilePhoto(mode) {
+    profPhotoTarget = mode || 'detail';
+    var inp = $('profilePhotoInput');
+    if (!inp) return;
+    inp.value = '';
+    try { inp.click(); } catch (e) { }
+  }
+  function resizeProfilePhotoDataUrl(img) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return '';
+    var side = Math.min(iw, ih), sx = (iw - side) / 2, sy = (ih - side) / 2;
+    var cv = document.createElement('canvas'); cv.width = PROF_PHOTO_SIZE; cv.height = PROF_PHOTO_SIZE;
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, PROF_PHOTO_SIZE, PROF_PHOTO_SIZE);
+    var url = cv.toDataURL('image/jpeg', PROF_PHOTO_Q);
+    if (url.length > PROF_PHOTO_MAX_LEN) url = cv.toDataURL('image/jpeg', 0.58);
+    return url;
+  }
+  function applyProfilePhotoFromImg(img) {
+    var url = resizeProfilePhotoDataUrl(img);
+    if (!url) { showToast('사진을 처리하지 못했어요. 다른 사진으로 시도해 주세요', 'warn'); return; }
+    if (profPhotoTarget === 'ipo') {
+      ipoPhotoData = url;
+      renderIpoPhotoPreview();
+      showToast('프로필 사진을 준비했어요 · 등록하면 아바타에 표시돼요');
+      return;
+    }
+    var p = getUserProfile();
+    if (!p) { showToast('먼저 내 프로필을 등록해 주세요', 'warn'); return; }
+    var prev = p.photo || '';
+    p.photo = url;
+    if (!persistState()) { p.photo = prev; return; }
+    if (el.gradBody) delete el.gradBody.dataset.sig;
+    renderAll();
+    showToast('프로필 사진을 저장했어요 · 랭킹·모임·공유 카드 아바타에 반영돼요');
+  }
+  function handleProfilePhotoFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) { showToast('이미지 파일(JPG · PNG · WebP)만 올릴 수 있어요', 'warn'); return; }
+    if (file.size > 20 * 1024 * 1024) { showToast('사진이 너무 커요. 20MB 이하 이미지를 선택해 주세요', 'warn'); return; }
+    var reader = new FileReader();
+    reader.onerror = function () { showToast('사진을 읽지 못했어요. 다른 사진을 선택해 주세요', 'warn'); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { showToast('이미지를 불러올 수 없어요. 다른 사진을 선택해 주세요', 'warn'); };
+      img.onload = function () { applyProfilePhotoFromImg(img); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function deleteProfilePhoto() {
+    var p = getUserProfile();
+    if (!p || !p.photo) return;
+    askConfirm({
+      title: '프로필 사진 삭제',
+      desc: '내 프로필 사진(지금 근황)을 삭제할까요? 삭제하면 이니셜 아바타로 돌아가요.',
+      okText: '삭제', danger: true,
+      onOk: function () {
+        var prev = p.photo; p.photo = '';
+        if (!persistState()) { p.photo = prev; return; }
+        if (el.gradBody) delete el.gradBody.dataset.sig;
+        renderAll();
+        showToast('프로필 사진을 삭제했어요 · 이니셜 아바타로 돌아갔어요');
+      }
+    });
+  }
+
   /* ─────────── 토스트 ─────────── */
   function showToast(msg, kind) {
     if (!el.toast) return;
@@ -942,6 +2208,8 @@
     if (id === 'reportModal') reportTargetId = null;
     if (id === 'editModal') editId = null;
     if (id === 'cardModal') { cardDataUrl = ''; cardBlob = null; }
+    if (id === 'albumModal') albumResetEditor();
+    if (id === 'photoModal') photoPhotoId = null;
     if (lastFocus && document.contains(lastFocus)) {
       try { lastFocus.focus({ preventScroll: true }); } catch (e) { }
     }
@@ -974,10 +2242,22 @@
   }
 
   /* ─────────── 아바타 / 장착 표시 헬퍼 ─────────── */
+  function avatarInnerHtml(p) {
+    if (p && p.photo) return '<img class="avatar-img" src="' + p.photo + '" alt="">';
+    return esc(firstChar(displayName(p)));
+  }
   function avatarHtml(p, size) {
     var f = equippedFrame(p);
     var nm = displayName(p);
-    return '<span class="avatar' + (size ? ' ' + size : '') + (f ? ' frame-' + f.key : '') + '" style="' + avatarStyle(nm) + '" aria-hidden="true">' + esc(firstChar(nm)) + '</span>';
+    var hasPhoto = !!(p && p.photo);
+    return '<span class="avatar' + (size ? ' ' + size : '') + (f ? ' frame-' + f.key : '') + (hasPhoto ? ' has-photo' : '') + '" style="' + avatarStyle(nm) + '" aria-hidden="true">' + avatarInnerHtml(p) + '</span>';
+  }
+  function applyDetailAvatar(p) {
+    if (!el.dAvatar || !p) return;
+    var f = equippedFrame(p);
+    el.dAvatar.className = 'avatar lg' + (f ? ' frame-' + f.key : '') + (p.photo ? ' has-photo' : '');
+    el.dAvatar.setAttribute('style', avatarStyle(displayName(p)));
+    el.dAvatar.innerHTML = avatarInnerHtml(p);
   }
   function equipChipsHtml(p) {
     if (!p || !p.user) return '';
@@ -1215,6 +2495,7 @@
       '<div class="title-highlight" id="groupTitles">' + titleTiles + '</div>' +
       '<div class="gc-sub-title"><span>모임 랭킹</span><small>응원 점수 순 · ' + board.members.length + '명</small></div>' +
       '<ol class="gc-rank">' + rows + '</ol>' +
+      albumBlockHtml(g) +
       '<div class="gc-actions">' +
         '<button class="btn btn-mint" type="button" data-group-card="' + esc(g.id) + '">단톡방 공유 카드</button>' +
         (isMine
@@ -1295,7 +2576,7 @@
     if (boostActive()) chips += '<span class="chip-eq badge-boost">상단 노출 24H</span>';
     if (!chips) chips = '<span class="sp-chips-empty">장착한 아이템이 없어요</span>';
     el.shopPreview.innerHTML =
-      '<span class="avatar xl' + (frame ? ' frame-' + frame.key : '') + '" style="' + bg + '" aria-hidden="true">' + esc(mine ? firstChar(nm) : '나') + '</span>' +
+      '<span class="avatar xl' + (frame ? ' frame-' + frame.key : '') + (mine && mine.photo ? ' has-photo' : '') + '" style="' + bg + '" aria-hidden="true">' + (mine && mine.photo ? '<img class="avatar-img" src="' + mine.photo + '" alt="">' : esc(mine ? firstChar(nm) : '나')) + '</span>' +
       '<div class="sp-info">' +
         '<div class="sp-label">내 프로필 미리보기</div>' +
         '<div class="sp-name">' + esc(mine ? nm : '아직 등록 전') + '</div>' +
@@ -1394,8 +2675,7 @@
   function fillDetailStatic(p) {
     var rank = getRanks().get(p.id) || 0;
     var nm = displayName(p);
-    el.dAvatar.textContent = firstChar(nm);
-    el.dAvatar.setAttribute('style', avatarStyle(nm));
+    applyDetailAvatar(p);
     el.dName.textContent = nm;
     el.dCat.textContent = p.category;
     el.dBio.textContent = p.bio || '한줄 소개가 아직 없어요.';
@@ -1411,6 +2691,7 @@
     el.btnEditProfile.hidden = !p.user;
     el.btnShare.textContent = p.user ? '내 프로필 링크 복사' : '링크 공유';
     el.cmtAuthor.value = defaultCmtAuthor();
+    if (el.gradBody) delete el.gradBody.dataset.sig;
     var sc = document.querySelector('.detail-scroll');
     if (sc) sc.scrollTop = 0;
   }
@@ -1420,9 +2701,7 @@
     var p = findProfile(detail.id);
     if (!p) { closeModal('detailModal'); return; }
     var rank = getRanks().get(p.id) || 0;
-    var f = equippedFrame(p);
-    el.dAvatar.className = 'avatar lg' + (f ? ' frame-' + f.key : '');
-    el.dAvatar.setAttribute('style', avatarStyle(displayName(p)));
+    applyDetailAvatar(p);
     el.dBadges.innerHTML = equipChipsHtml(p);
     el.dPrice.innerHTML = fmt(p.score) + '<i>점</i>';
     el.dChg.className = 'd-chg flat';
@@ -1434,6 +2713,8 @@
     renderTitleGrid(p);
     renderAcquire(p);
     renderWeekBars(p);
+    renderGradBox(p);
+    renderDetailAlbum(p);
     updateCheerUI(p);
   }
 
@@ -1722,6 +3003,8 @@
     el.ipoAliasCount.textContent = '0';
     el.ipoBioCount.textContent = '0';
     el.ipoError.hidden = true;
+    ipoPhotoData = '';
+    renderIpoPhotoPreview();
     updateIpoPreview();
     openModal('ipoModal');
   }
@@ -1750,7 +3033,7 @@
     var id = 'u' + now.toString(36) + Math.random().toString(36).slice(2, 5);
     var p = {
       id: id, realName: realName, alias: alias, maskReal: maskReal, name: '',
-      category: category, bio: bio || '한줄 소개 준비 중',
+      category: category, bio: bio || '한줄 소개 준비 중', photo: ipoPhotoData || '',
       user: true, score: NEW_PROFILE_SCORE,
       weekBars: [0, 0, 0, 0, 0, 0, 0], barsDate: todayKey(),
       joinedAt: now, isNew: true, groupId: null, prevRank: null, updatedAt: now
@@ -1898,8 +3181,41 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
+  function cvAvatarPhoto(ctx, img, x, y, s, r) {
+    if (!img) return false;
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return false;
+    var side = Math.min(iw, ih), sx = (iw - side) / 2, sy = (ih - side) / 2;
+    ctx.save();
+    cvRR(ctx, x, y, s, s, r); ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, sx, sy, side, side, x, y, s, s);
+    ctx.restore();
+    cvRR(ctx, x, y, s, s, r);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.stroke();
+    return true;
+  }
+  function loadCardPhotoImg(url) {
+    return new Promise(function (resolve) {
+      if (!url) { resolve(null); return; }
+      try {
+        var img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { resolve(null); };
+        img.src = url;
+      } catch (e) { resolve(null); }
+    });
+  }
+  function loadCardPhotoMap(map) {
+    var ids = Object.keys(map || {});
+    return Promise.all(ids.map(function (id) { return loadCardPhotoImg(map[id]); })).then(function (imgs) {
+      var out = {};
+      ids.forEach(function (id, i) { if (imgs[i]) out[id] = imgs[i]; });
+      return out;
+    });
+  }
   /* ── 프로필 공유 카드 (내 순위 + 획득 타이틀 + QR) ── */
-  function drawProfileCard(cv, p, logo) {
+  function drawProfileCard(cv, p, logo, photoImg) {
     var W = 1080, H = 1350;
     var ctx = cv.getContext('2d');
     var rank = getRanks().get(p.id) || 0;
@@ -1950,7 +3266,7 @@
 
     // 아바타 + 프레임
     var ax = 68, ay = 232, as = 208;
-    cvAvatarSquare(ctx, nm, ax, ay, as, 56);
+    if (!(photoImg && cvAvatarPhoto(ctx, photoImg, ax, ay, as, 56))) cvAvatarSquare(ctx, nm, ax, ay, as, 56);
     var frame = equippedFrame(p);
     if (frame) {
       cvRR(ctx, ax - 10, ay - 10, as + 20, as + 20, 64);
@@ -2080,15 +3396,17 @@
   }
 
   function buildProfileCard(p, noLogo) {
-    return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
-      var cv = document.createElement('canvas');
-      cv.width = 1080; cv.height = 1350;
-      drawProfileCard(cv, p, logo);
-      var dataUrl;
-      try { dataUrl = cv.toDataURL('image/png'); }
-      catch (e) { if (!noLogo) return buildProfileCard(p, true); throw e; }
-      return new Promise(function (resolve) {
-        cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
+    return loadCardPhotoImg(p.photo || '').then(function (photoImg) {
+      return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
+        var cv = document.createElement('canvas');
+        cv.width = 1080; cv.height = 1350;
+        drawProfileCard(cv, p, logo, photoImg);
+        var dataUrl;
+        try { dataUrl = cv.toDataURL('image/png'); }
+        catch (e) { if (!noLogo) return buildProfileCard(p, true); throw e; }
+        return new Promise(function (resolve) {
+          cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
+        });
       });
     });
   }
@@ -2511,7 +3829,7 @@
   function groupShareText(g) {
     return groupTitle(g) + ' — 우리 모임 랭킹 | STAR Stock 동창회 응원 게임';
   }
-  function drawGroupCard(cv, g, logo, dark) {
+  function drawGroupCard(cv, g, logo, dark, photoMap) {
     var W = 1080, H = 1350;
     var ctx = cv.getContext('2d');
     var P = dark ? {
@@ -2608,7 +3926,7 @@
       ctx.fillStyle = P.medalInk[i]; ctx.font = '800 32px ' + CARD_FONT;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(i + 1), 156, y + 56);
-      cvAvatarSquare(ctx, nm, 200, y + 16, 76, 24);
+      if (!(photoMap && photoMap[p.id] && cvAvatarPhoto(ctx, photoMap[p.id], 200, y + 16, 76, 24))) cvAvatarSquare(ctx, nm, 200, y + 16, 76, 24);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       var nPx = cvFitPx(ctx, nm, 320, '800', 36, 22);
       ctx.fillStyle = P.text; ctx.font = '800 ' + nPx + 'px ' + CARD_FONT;
@@ -2681,15 +3999,20 @@
   }
 
   function buildGroupCard(g, noLogo, dark) {
-    return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
-      var cv = document.createElement('canvas');
-      cv.width = 1080; cv.height = 1350;
-      drawGroupCard(cv, g, logo, dark);
-      var dataUrl;
-      try { dataUrl = cv.toDataURL('image/png'); }
-      catch (e) { if (!noLogo) return buildGroupCard(g, true, dark); throw e; }
-      return new Promise(function (resolve) {
-        cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
+    var top3 = groupBoard(g).members.slice(0, 3);
+    var urlMap = {};
+    top3.forEach(function (p) { if (p && p.photo) urlMap[p.id] = p.photo; });
+    return loadCardPhotoMap(urlMap).then(function (photoMap) {
+      return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
+        var cv = document.createElement('canvas');
+        cv.width = 1080; cv.height = 1350;
+        drawGroupCard(cv, g, logo, dark, photoMap);
+        var dataUrl;
+        try { dataUrl = cv.toDataURL('image/png'); }
+        catch (e) { if (!noLogo) return buildGroupCard(g, true, dark); throw e; }
+        return new Promise(function (resolve) {
+          cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
+        });
       });
     });
   }
@@ -2914,6 +4237,23 @@
     el.cmts = $('cmts'); el.cmtCount = $('cmtCount'); el.cmtList = $('cmtList');
     el.cmtAuthor = $('cmtAuthor'); el.cmtInput = $('cmtInput'); el.cmtSubmit = $('cmtSubmit');
     el.cmtErr = $('cmtErr'); el.cmtLen = $('cmtLen');
+
+    // v4.2 졸업앨범 · 졸업사진 코너 · 사진 모달 · 프로필 사진
+    el.albumModal = $('albumModal'); el.albumModalTitle = $('albumModalTitle'); el.albumModalDesc = $('albumModalDesc');
+    el.albumGroupLabel = $('albumGroupLabel'); el.albumFileInput = $('albumFileInput'); el.albumPickBtn = $('albumPickBtn');
+    el.albumPicker = $('albumPicker'); el.albumPickerHint = $('albumPickerHint'); el.albumEditor = $('albumEditor');
+    el.albumCanvas = $('albumCanvas'); el.albumBoxes = $('albumBoxes'); el.albumAutoBtn = $('albumAutoBtn');
+    el.albumFullBlurBtn = $('albumFullBlurBtn'); el.albumDetectNote = $('albumDetectNote'); el.albumBoxCount = $('albumBoxCount');
+    el.albumTitle = $('albumTitle'); el.albumYear = $('albumYear');
+    el.albumChkBlur = $('albumChkBlur'); el.albumChkAgree = $('albumChkAgree'); el.albumChkLink = $('albumChkLink');
+    el.albumLinkRow = $('albumLinkRow'); el.albumLinkNote = $('albumLinkNote');
+    el.albumError = $('albumError'); el.albumSaveBtn = $('albumSaveBtn');
+    el.photoModal = $('photoModal'); el.photoTitle = $('photoTitle'); el.photoImg = $('photoImg');
+    el.photoMeta = $('photoMeta'); el.photoActions = $('photoActions'); el.photoComments = $('photoComments');
+    el.gradBox = $('gradBox'); el.gradBody = $('gradBody'); el.gradSub = $('gradSub');
+    el.dAlbum = $('dAlbum'); el.dAlbumThumbs = $('dAlbumThumbs');
+    el.ipoPhotoPrev = $('ipoPhotoPrev'); el.ipoPhotoPick = $('ipoPhotoPick'); el.ipoPhotoClear = $('ipoPhotoClear');
+    el.profilePhotoInput = $('profilePhotoInput');
   }
 
   function setTab(tab) {
@@ -3188,6 +4528,49 @@
     el.confirmCancel.addEventListener('click', function () {
       confirmCb = null;
       closeModal('confirmModal');
+    });
+
+    // v4.2 졸업앨범 에디터
+    bindAlbumEditorEvents();
+
+    // v4.2 전역 위임: 사진 좋아요 · 사진 열기 · 사진 댓글 · 앨범/졸업사진/프로필 사진 버튼
+    document.addEventListener('click', function (e) {
+      var likeBtn = e.target.closest('[data-photo-like]');
+      if (likeBtn) { togglePhotoLike(likeBtn.getAttribute('data-photo-like')); return; }
+      var openBtn = e.target.closest('[data-photo-open]');
+      if (openBtn) { openPhotoModal(openBtn.getAttribute('data-photo-open')); return; }
+      var sendBtn = e.target.closest('[data-pcmt-send]');
+      if (sendBtn) { submitPhotoComment(sendBtn.closest('.pcmt-box')); return; }
+      var repC = e.target.closest('[data-pcmt-report]');
+      if (repC) { askReportPhotoComment(repC.getAttribute('data-pcmt-photo'), repC.getAttribute('data-pcmt-report')); return; }
+      var delC = e.target.closest('[data-pcmt-del]');
+      if (delC) { askDeletePhotoComment(delC.getAttribute('data-pcmt-photo'), delC.getAttribute('data-pcmt-del')); return; }
+      var upBtn = e.target.closest('[data-album-upload]');
+      if (upBtn) { openAlbumEditor({ type: 'album', groupId: upBtn.getAttribute('data-album-upload') }); return; }
+      var gradBtn = e.target.closest('[data-grad-upload]');
+      if (gradBtn) { openAlbumEditor({ type: 'grad', profileId: gradBtn.getAttribute('data-grad-upload') }); return; }
+      var delA = e.target.closest('[data-album-del]');
+      if (delA) { askDeleteAlbumPhoto(delA.getAttribute('data-album-gid'), delA.getAttribute('data-album-del')); return; }
+      var repA = e.target.closest('[data-album-report]');
+      if (repA) { askReportAlbumPhoto(repA.getAttribute('data-album-gid'), repA.getAttribute('data-album-report')); return; }
+      var profPick = e.target.closest('[data-profc-photo-pick]');
+      if (profPick) { pickProfilePhoto('detail'); return; }
+      var profDel = e.target.closest('[data-profc-photo-del]');
+      if (profDel) { deleteProfilePhoto(); return; }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var inp = e.target.closest ? e.target.closest('.pcmt-input') : null;
+      if (!inp) return;
+      e.preventDefault();
+      submitPhotoComment(inp.closest('.pcmt-box'));
+    });
+    if (el.ipoPhotoPick) el.ipoPhotoPick.addEventListener('click', function () { pickProfilePhoto('ipo'); });
+    if (el.ipoPhotoClear) el.ipoPhotoClear.addEventListener('click', function () { ipoPhotoData = ''; renderIpoPhotoPreview(); });
+    if (el.profilePhotoInput) el.profilePhotoInput.addEventListener('change', function () {
+      var f = el.profilePhotoInput.files && el.profilePhotoInput.files[0];
+      if (f) handleProfilePhotoFile(f);
+      el.profilePhotoInput.value = '';
     });
   }
 

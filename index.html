@@ -28,7 +28,7 @@
 <meta name="twitter:description" content="무료 동창회 응원 게임 · 우리 모임 랭킹 · 추억 타이틀 4종 · 친구 한마디 · 현금 환전 불가">
 <meta name="twitter:image" content="https://86inho-arch.github.io/star-stock/og-image.png">
 <script>try{if(localStorage.getItem('starStock.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=4.1">
+<link rel="stylesheet" href="styles.css?v=4.2">
 </head>
 <body>
 
@@ -177,7 +177,7 @@
         <button class="btn btn-ghost" id="btnNotice2" type="button">서비스 안내·약관</button>
         <button class="btn btn-danger-ghost" id="btnReset" type="button">초기화 (데모 리셋)</button>
       </div>
-      <div class="footer-copy">© 2027 STAR Stock · v4 동창회 랭킹 에디션 · SS emblem</div>
+      <div class="footer-copy">© 2027 STAR Stock · v4.2 동창회 랭킹 · 졸업앨범 에디션 · SS emblem</div>
     </div>
   </div>
 </footer>
@@ -199,6 +199,19 @@
           <div class="d-meta" id="dMeta"></div>
         </div>
       </div>
+
+      <!-- ───────── 📸 졸업사진 코너 (v4.2) ───────── -->
+      <section class="grad-box" id="gradBox" aria-label="졸업사진 코너">
+        <div class="grad-head">
+          <h3>📸 졸업사진 코너</h3>
+          <span class="grad-sub" id="gradSub">그때 vs 지금 · 좋아요 · 댓글</span>
+        </div>
+        <div id="gradBody"></div>
+        <div class="d-album" id="dAlbum" hidden>
+          <div class="d-album-head"><span>📸 그때 그 시절</span><small>모임 앨범에 연결된 추억</small></div>
+          <div class="d-album-thumbs" id="dAlbumThumbs"></div>
+        </div>
+      </section>
 
       <div class="d-price-row">
         <div>
@@ -311,6 +324,18 @@
         <span><b>실명 마스킹 표시</b> — 켜면 <b>홍*동 (활동명)</b>, 끄면 <b>홍길동 (활동명)</b>으로 보여요.</span>
       </label>
       <div class="ipo-preview" id="ipoPreview">표시 예시: —</div>
+
+      <div class="field">
+        <label><span>내 프로필 사진 (지금 근황)</span><span class="opt">선택 · 320×320 정사각형</span></label>
+        <div class="ipo-photo-row">
+          <span class="ipo-photo-prev" id="ipoPhotoPrev">사진 없음</span>
+          <div class="ipo-photo-btns">
+            <button class="btn btn-ghost btn-sm" id="ipoPhotoPick" type="button">사진 올리기</button>
+            <button class="btn btn-ghost btn-sm" id="ipoPhotoClear" type="button" hidden>삭제</button>
+          </div>
+        </div>
+        <div class="hint">등록하면 랭킹·모임 보드·상세·공유 카드 아바타에 이니셜 대신 사진이 표시돼요. (이 기기에만 저장)</div>
+      </div>
 
       <div class="field">
         <label for="ipoCat"><span>분야</span><span class="opt">하나 선택</span></label>
@@ -560,7 +585,7 @@
         </section>
         <section>
           <h3>9. 데이터 보관</h3>
-          <p>응원 포인트·내 응원 내역·타이틀 투표·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록·동창회 모임·친구 한마디는 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+          <p>응원 포인트·내 응원 내역·타이틀 투표·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록·동창회 모임·친구 한마디·졸업앨범 사진(모자이크 합성본)·졸업사진·프로필 사진·사진 좋아요/댓글은 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
         </section>
         <section>
           <h3>10. 출석·미션 보상</h3>
@@ -569,6 +594,10 @@
         <section>
           <h3>11. 동창회 모임 · 친구 한마디</h3>
           <p><b>동창회 모임</b>과 <b>친구 한마디(일촌평)</b>는 이 기기에만 저장되는 가상 게임 요소입니다. 졸업 연도로 계산되는 출생연도·빠른년생은 한국 학제 기준의 <b>참고용 자동 계산</b>이며 실제와 다를 수 있습니다. 모임 생성·입장은 내 프로필을 해당 모임에 소속시키며, 언제든 연결을 해제할 수 있습니다. 친구 한마디는 1~60자로 제한되고 욕설·비방 표현은 자동으로 차단되며, 부적절한 댓글은 <b>신고</b>하거나 내가 쓴 댓글을 <b>삭제</b>할 수 있습니다. <b>단톡방 공유 카드</b>와 <b>프로필 공유 카드</b>의 QR에는 모임·프로필 주소만 담기며 개인정보는 포함되지 않습니다.</p>
+        </section>
+        <section>
+          <h3>12. 📸 졸업앨범 · 졸업사진 코너 (v4.2)</h3>
+          <p><b>졸업앨범</b>은 초대 코드로 입장한 모임 전용 추억 공간이며 <b>외부 유포·상업 판매는 금지</b>합니다. 앨범·졸업사진에 올리는 사진은 <b>모자이크(블러)가 사진에 영구 합성된 JPEG만</b> 이 기기에 저장되고 <b>원본 사진은 저장·전송되지 않습니다</b>. 타인 얼굴은 동의 없이 공개하지 않도록 기본 블러 보호를 확인해야 하며, 업로드 시 ‘타인 얼굴 블러 보호 확인’과 ‘모임 내 추억 열람 전용 · 외부 유포/상업 판매 금지 동의’에 체크해야 합니다. 얼굴 자동 감지(<b>FaceDetector</b>)는 브라우저가 지원하는 경우에만 실행되고, 감지 결과는 참고용이므로 저장 전 직접 확인해야 합니다. 사진마다 <b>❤️ 좋아요</b>와 <b>💬 사진 댓글</b>(1~60자 · 욕설·비방 자동 차단 · 신고/삭제)이 제공되며, 초기 샘플 사진은 모두 <b>가상 일러스트</b>로 실존 인물과 무관합니다. 내 얼굴이 동의 없이 담긴 사진은 <b>내 사진 삭제 요청(신고)</b>으로 가릴 수 있고, 내가 올린 사진은 <b>삭제</b>할 수 있습니다. <b>프로필 사진(지금 근황)</b>은 320×320 정사각형 JPEG로 축소되어 랭킹·모임 보드·상세 시트·공유 카드 아바타에 표시됩니다.</p>
         </section>
       </div>
       <button class="btn btn-ghost btn-block" data-close type="button">확인</button>
@@ -606,6 +635,91 @@
   </div>
 </div>
 
+<!-- ───────── 📸 졸업앨범 · 졸업사진 안전 업로드 · 모자이크 에디터 (v4.2) ───────── -->
+<div class="modal" id="albumModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet album-sheet" role="dialog" aria-modal="true" aria-labelledby="albumModalTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">GRADUATION ALBUM · 안전 등록 · 초상권 보호</div>
+      <h2 id="albumModalTitle">📸 졸업앨범 사진 올리기</h2>
+      <p class="sheet-desc" id="albumModalDesc">얼굴은 <b>기본 모자이크</b>로 가린 뒤, <b>모자이크가 합성된 사진만</b> 저장돼요. 원본은 저장되지 않아요.</p>
+      <div class="album-safe" role="note">
+        <span class="alb-chip">🔒 초대코드 모임 전용</span><span class="alb-chip">🌫️ 기본 블러 보호</span><span class="alb-chip">🚫 외부 유포 금지</span>
+      </div>
+      <div class="album-target" id="albumGroupLabel">올릴 곳: —</div>
+
+      <input type="file" id="albumFileInput" accept="image/*" hidden>
+
+      <div class="album-picker" id="albumPicker">
+        <button class="btn btn-gold btn-block" id="albumPickBtn" type="button">사진 선택 (이미지 파일)</button>
+        <p class="album-pick-hint" id="albumPickerHint">최대 960px로 자동 축소 · 모자이크 합성본 JPEG만 저장 · 원본 미보관</p>
+      </div>
+
+      <div class="album-editor" id="albumEditor" hidden>
+        <div class="album-stage" id="albumStage">
+          <canvas id="albumCanvas" class="album-canvas"></canvas>
+          <div class="album-boxes" id="albumBoxes"></div>
+        </div>
+        <div class="album-editor-bar">
+          <button class="btn btn-ghost" id="albumAutoBtn" type="button">자동 추가</button>
+          <button class="btn btn-ghost" id="albumFullBlurBtn" type="button">전체 블러 초기화</button>
+        </div>
+        <div class="album-detect-note" id="albumDetectNote" role="status">얼굴을 탭하거나 드래그해 블러 박스를 추가하세요 · 박스를 탭하면 블러 ON ↔ 공개(내 얼굴) 전환</div>
+        <div class="album-box-count" id="albumBoxCount"></div>
+
+        <div class="field">
+          <label for="albumTitle"><span>제목 메모</span><span class="opt">선택 · 최대 24자</span></label>
+          <input id="albumTitle" type="text" maxlength="24" placeholder="예: 가을 운동회 단체사진" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="albumYear"><span>연도 메모</span><span class="opt">선택 · 4자리</span></label>
+          <input id="albumYear" type="text" inputmode="numeric" maxlength="4" placeholder="예: 2005" autocomplete="off">
+        </div>
+
+        <label class="check-row album-check" for="albumChkBlur">
+          <input type="checkbox" id="albumChkBlur">
+          <span>타인 얼굴 블러 보호 확인 (본인 외 동의 없는 얼굴은 가렸습니다)</span>
+        </label>
+        <label class="check-row album-check" for="albumChkAgree">
+          <input type="checkbox" id="albumChkAgree">
+          <span>모임 내 추억 열람 전용 · 외부 유포/상업 판매 금지 동의</span>
+        </label>
+        <label class="check-row album-check" id="albumLinkRow" for="albumChkLink">
+          <input type="checkbox" id="albumChkLink">
+          <span>그때 그 시절 (내 프로필 대표 추억 사진으로 연결)</span>
+        </label>
+        <div class="album-link-note" id="albumLinkNote" hidden>내 프로필을 먼저 등록하면 앨범 사진을 프로필의 ‘그때 그 시절’에 연결할 수 있어요.</div>
+
+        <div class="form-error" id="albumError" role="alert" hidden></div>
+        <button class="btn btn-gold btn-block" id="albumSaveBtn" type="button">모자이크 합성 · 앨범에 저장</button>
+        <p class="form-note small">저장 시 모자이크가 사진에 영구 합성되고, 원본 사진은 어디에도 저장되지 않습니다. 저장 후에도 ‘내 사진 삭제 요청(신고)’ 또는 ‘삭제’로 내릴 수 있어요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 📷 사진 상세 (크게 보기 · 좋아요 · 댓글) ───────── -->
+<div class="modal" id="photoModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet photo-sheet" role="dialog" aria-modal="true" aria-labelledby="photoTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">GRADUATION ALBUM · 사진 한 장</div>
+      <h2 id="photoTitle">졸업앨범 추억</h2>
+      <div class="photo-view"><img id="photoImg" alt=""></div>
+      <div class="photo-meta" id="photoMeta"></div>
+      <div class="photo-actions" id="photoActions"></div>
+      <div class="photo-comments" id="photoComments"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 유일한 프로필 사진 파일 입력 (상세 시트·등록 모달 공용) -->
+<input type="file" id="profilePhotoInput" accept="image/*" hidden>
+
 <!-- ───────── 확인 대화상자 ───────── -->
 <div class="modal" id="confirmModal" hidden>
   <div class="modal-backdrop" data-close></div>
@@ -624,7 +738,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="qr.js?v=4.1" defer></script>
-<script src="app.js?v=4.1" defer></script>
+<script src="qr.js?v=4.2" defer></script>
+<script src="app.js?v=4.2" defer></script>
 </body>
 </html>
