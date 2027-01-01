@@ -1,8 +1,9 @@
 /* ══════════════════════════════════════════════
-   STAR Stock — v2
+   STAR Stock — v2.5
    실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임
    초기 프로필 16명은 모두 가상의 인물입니다. 실존 인물과 무관합니다.
    v2: 포인트 상점(프레임·뱃지·부스트) · 실명/활동명 등록·마스킹 · 상장 카드 PNG
+   v2.5: 상장 카드 QR · 일일 출석/미션 보상 · 공정 거래 장치(자기 종목 10주 상한 · 3초 쿨다운) · 광고 슬롯 · 응원 선물 안내
    ══════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -10,11 +11,20 @@
   /* ─────────── 상수 ─────────── */
   var STORAGE_KEY = 'starStock.v2';
   var LEGACY_KEY = 'starStock.v1';
+  var SITE_BASE = 'https://86inho-arch.github.io/star-stock/';
   var INITIAL_CASH = 100000;
   var NEW_LISTING_PRICE = 10000;
   var TICK_MS = 4500;
   var D1_LEN = 48, W1_LEN = 84, M1_LEN = 60;
   var BOOST_MS = 24 * 3600 * 1000;
+  var ATTEND_REWARD = 3000;
+  var TRADE_COOLDOWN_MS = 3000;
+  var OWN_STOCK_BUY_CAP = 10;
+  var MISSIONS = [
+    { id: 'firstBuy', title: '오늘 첫 응원 매수', desc: '오늘 처음으로 종목을 응원 매수하면 완료', reward: 1000 },
+    { id: 'cardShare', title: '상장 카드 공유', desc: '종목 상장 카드를 공유하면 완료', reward: 1500 },
+    { id: 'view3', title: '관심 종목 3개 확인', desc: '서로 다른 종목의 상세를 3개 이상 확인하면 완료', reward: 500 }
+  ];
 
   /* 16명 전원 가상 인물 — 실존 인물과 겹치지 않는 창작 이름 (v2 전면 교체) */
   var SEED_PEOPLE = [
@@ -74,6 +84,7 @@
   var cardBlob = null;
   var logoPromise = null;
   var logoImg = null;
+  var cooldownTimer = null;
 
   /* ─────────── 유틸 ─────────── */
   function $(id) { return document.getElementById(id); }
@@ -155,6 +166,169 @@
     return composeDisplayName(s.realName, s.alias || s.name, s.maskReal);
   }
 
+  /* ─────────── 일일 출석 · 미션 상태 ─────────── */
+  function todayKey(ts) {
+    var d = new Date(ts == null ? Date.now() : ts);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function defaultDaily() {
+    return {
+      attendDate: '', streak: 0, attendTotal: 0,
+      missions: { date: todayKey(), firstBuy: false, cardShare: false, viewed: [], paid: {} }
+    };
+  }
+  function normalizeDaily(d) {
+    if (!d || typeof d !== 'object') d = {};
+    if (typeof d.attendDate !== 'string') d.attendDate = '';
+    if (typeof d.streak !== 'number' || !isFinite(d.streak) || d.streak < 0) d.streak = 0;
+    if (typeof d.attendTotal !== 'number' || !isFinite(d.attendTotal) || d.attendTotal < 0) d.attendTotal = 0;
+    var today = todayKey();
+    var m = d.missions;
+    if (!m || typeof m !== 'object' || m.date !== today) {
+      m = { date: today, firstBuy: false, cardShare: false, viewed: [], paid: {} };
+    } else {
+      if (typeof m.firstBuy !== 'boolean') m.firstBuy = false;
+      if (typeof m.cardShare !== 'boolean') m.cardShare = false;
+      if (!Array.isArray(m.viewed)) m.viewed = [];
+      if (!m.paid || typeof m.paid !== 'object') m.paid = {};
+    }
+    d.missions = m;
+    return d;
+  }
+  function getDaily() {
+    state.daily = normalizeDaily(state.daily);
+    return state.daily;
+  }
+  function missionState(m, id) {
+    if (id === 'firstBuy') return { done: !!m.firstBuy, progress: m.firstBuy ? 1 : 0, goal: 1 };
+    if (id === 'cardShare') return { done: !!m.cardShare, progress: m.cardShare ? 1 : 0, goal: 1 };
+    if (id === 'view3') return { done: m.viewed.length >= 3, progress: Math.min(3, m.viewed.length), goal: 3 };
+    return { done: false, progress: 0, goal: 1 };
+  }
+  function unclaimedReady(m) {
+    var n = 0;
+    for (var i = 0; i < MISSIONS.length; i++) {
+      var ms = missionState(m, MISSIONS[i].id);
+      if (ms.done && !m.paid[MISSIONS[i].id]) n++;
+    }
+    return n;
+  }
+  function attendedToday() {
+    return getDaily().attendDate === todayKey();
+  }
+  function checkAttendance() {
+    var d = getDaily();
+    var today = todayKey();
+    if (d.attendDate === today) { showToast('오늘 출석은 이미 완료했어요 · 내일 또 만나요', 'warn'); return; }
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    if (d.attendDate === todayKey(y.getTime())) d.streak = Math.min(365, d.streak + 1);
+    else d.streak = 1;
+    d.attendDate = today;
+    d.attendTotal += 1;
+    state.cash += ATTEND_REWARD;
+    lastUpdate = Date.now();
+    saveState();
+    renderAll();
+    renderDaily();
+    showToast('출석 체크 완료! +' + fmt(ATTEND_REWARD) + ' P · 연속 ' + d.streak + '일차');
+  }
+  function markMission(id) {
+    var d = getDaily();
+    if (id === 'firstBuy') { if (d.missions.firstBuy) return false; d.missions.firstBuy = true; }
+    else if (id === 'cardShare') { if (d.missions.cardShare) return false; d.missions.cardShare = true; }
+    else return false;
+    saveState();
+    renderDaily();
+    return true;
+  }
+  function recordView(id) {
+    var d = getDaily();
+    if (d.missions.viewed.indexOf(id) !== -1) return;
+    d.missions.viewed.push(id);
+    if (d.missions.viewed.length > 30) d.missions.viewed = d.missions.viewed.slice(-30);
+    var reached = d.missions.viewed.length === 3;
+    saveState();
+    renderDaily();
+    if (reached) showToast('일일 미션 달성 · 관심 종목 3개 확인 (+' + fmt(500) + ' P 받기)');
+  }
+  function claimMission(id) {
+    var mi = null;
+    for (var i = 0; i < MISSIONS.length; i++) if (MISSIONS[i].id === id) mi = MISSIONS[i];
+    if (!mi) return;
+    var d = getDaily();
+    if (d.missions.paid[id]) { showToast('이미 오늘 보상을 받았어요', 'warn'); return; }
+    var st = missionState(d.missions, id);
+    if (!st.done) { showToast('아직 미션을 완료하지 않았어요', 'warn'); return; }
+    d.missions.paid[id] = true;
+    state.cash += mi.reward;
+    lastUpdate = Date.now();
+    saveState();
+    renderAll();
+    renderDaily();
+    showToast('미션 보상 +' + fmt(mi.reward) + ' P 지급 완료 · ' + mi.title);
+  }
+
+  function renderDaily() {
+    if (!el.btnAttend) return;
+    var d = getDaily();
+    var attended = d.attendDate === todayKey();
+    var m = d.missions;
+    el.btnAttend.classList.toggle('done', attended);
+    el.dbIco.textContent = attended ? '✓' : '+';
+    el.dbAttendTitle.textContent = attended ? '오늘 출석 완료' : '출석 체크';
+    el.dbAttendSub.textContent = (attended ? '' : '+3,000 P · ') + '연속 ' + d.streak + '일차';
+    var doneCount = 0;
+    for (var i = 0; i < MISSIONS.length; i++) if (missionState(m, MISSIONS[i].id).done) doneCount++;
+    var ready = unclaimedReady(m);
+    el.dbMissionSub.textContent = ready > 0
+      ? ('받을 보상 ' + ready + '개')
+      : (doneCount + ' / ' + MISSIONS.length + ' 완료');
+    el.btnMissions.classList.toggle('ready', ready > 0);
+    if (el.dailyModal && !el.dailyModal.hidden) renderDailyModal(d);
+  }
+
+  function renderDailyModal(d) {
+    d = d || getDaily();
+    var attended = d.attendDate === todayKey();
+    var dayNo = d.streak > 0 ? ((d.streak - 1) % 7) + 1 : 0;
+    el.dailyStreakTxt.textContent = d.streak > 0
+      ? ('연속 ' + d.streak + '일차' + (d.streak > 7 ? ' · 7일 사이클' : ''))
+      : '아직 출석 전';
+    var html = '';
+    for (var i = 1; i <= 7; i++) {
+      var on = dayNo > 0 && i <= dayNo;
+      html += '<li class="' + (on ? 'on' : '') + (on && i === dayNo ? ' today' : '') + '" aria-label="' + i + '일차' + (on ? ' 출석 완료' : '') + '"><b>' + (on ? '✓' : i) + '</b><span>' + i + '일차</span></li>';
+    }
+    el.streakTrack.innerHTML = html;
+    el.dailyAttendBtn.disabled = attended;
+    el.dailyAttendBtn.textContent = attended ? '오늘 출석 완료' : '출석 체크 +3,000 P';
+    el.dailyAttendNote.textContent = attended
+      ? ('오늘 +3,000 P 지급 완료 · 내일 다시 출석할 수 있어요 (연속 ' + d.streak + '일)')
+      : '하루 1회 +3,000 P · 내일도 이어서 출석하면 연속 일수가 올라가요';
+    var mh = '';
+    for (var k = 0; k < MISSIONS.length; k++) {
+      var mi = MISSIONS[k], st = missionState(d.missions, mi.id), paid = !!d.missions.paid[mi.id];
+      var pct = Math.round(st.progress / st.goal * 100);
+      var btn;
+      if (paid) btn = '<button class="mi-btn done" type="button" disabled>수령 완료</button>';
+      else if (st.done) btn = '<button class="mi-btn get" type="button" data-mission="' + mi.id + '">+' + fmt(mi.reward) + ' P 받기</button>';
+      else btn = '<button class="mi-btn wait" type="button" disabled>' + fmt(st.progress) + ' / ' + fmt(st.goal) + '</button>';
+      mh += '<article class="mission-item' + (st.done ? ' done' : '') + (paid ? ' claimed' : '') + '" data-mission-item="' + mi.id + '">' +
+        '<span class="mi-check" aria-hidden="true">' + (st.done ? '✓' : '') + '</span>' +
+        '<div class="mi-body"><div class="mi-title">' + esc(mi.title) + '</div><div class="mi-desc">' + esc(mi.desc) + '</div>' +
+          '<div class="mi-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + st.goal + '" aria-valuenow="' + st.progress + '"><i style="width:' + pct + '%"></i></div>' +
+        '</div>' +
+        '<div class="mi-reward"><span>+' + fmt(mi.reward) + ' P</span>' + btn + '</div>' +
+      '</article>';
+    }
+    el.missionList.innerHTML = mh;
+  }
+
+  function openDailyModal() {
+    renderDailyModal();
+    openModal('dailyModal');
+  }
+
   /* ─────────── 상점 상태 ─────────── */
   function getShop() {
     if (!state.shop || typeof state.shop !== 'object') state.shop = {};
@@ -232,8 +406,9 @@
     var now = Date.now();
     var stocks = SEED_PEOPLE.map(function (p, i) { return buildSeedStock(p, i, now); });
     return {
-      v: 2, cash: INITIAL_CASH, holdings: {}, stocks: stocks,
-      trades: [], reports: [], settings: { live: true }, shop: defaultShop()
+      v: 2.5, cash: INITIAL_CASH, holdings: {}, stocks: stocks,
+      trades: [], reports: [], settings: { live: true }, shop: defaultShop(),
+      daily: defaultDaily(), cooldowns: {}
     };
   }
 
@@ -289,7 +464,16 @@
     // 유효하지 않은 장착 아이템 정리
     if (data.shop.frame && (!ITEM_MAP[data.shop.frame] || ITEM_MAP[data.shop.frame].type !== 'frame' || !data.shop.owned[data.shop.frame])) data.shop.frame = null;
     if (data.shop.badge && (!ITEM_MAP[data.shop.badge] || ITEM_MAP[data.shop.badge].type !== 'badge' || !data.shop.owned[data.shop.badge])) data.shop.badge = null;
-    data.v = 2;
+    // v2.5: 출석/미션 상태 · 거래 쿨다운
+    data.daily = normalizeDaily(data.daily);
+    if (!data.cooldowns || typeof data.cooldowns !== 'object') data.cooldowns = {};
+    var nowTs = Date.now();
+    Object.keys(data.cooldowns).forEach(function (k) {
+      var v = Number(data.cooldowns[k]);
+      if (!isFinite(v) || v <= nowTs) delete data.cooldowns[k];
+      else data.cooldowns[k] = v;
+    });
+    data.v = 2.5;
     return data;
   }
 
@@ -380,7 +564,7 @@
     modalStack = modalStack.filter(function (x) { return x !== id; });
     setTimeout(function () { if (!m.classList.contains('open')) m.hidden = true; }, 250);
     if (!modalStack.length) document.body.classList.remove('modal-open');
-    if (id === 'detailModal') { detail = null; chartGeom = null; }
+    if (id === 'detailModal') { detail = null; chartGeom = null; stopCooldownTimer(); }
     if (id === 'confirmModal') confirmCb = null;
     if (id === 'reportModal') reportTargetId = null;
     if (id === 'editModal') editId = null;
@@ -575,10 +759,12 @@
       el.boostBanner.hidden = true;
       el.stockList.hidden = true;
       el.emptyState.hidden = true;
+      el.adSlot.hidden = true;
       el.shopPanel.hidden = false;
       return;
     }
     el.shopPanel.hidden = true;
+    el.adSlot.hidden = false;
     renderBoostBanner();
     renderPortfolioSummary();
     var ranks = getRanks();
@@ -801,6 +987,8 @@
     fillDetailStatic(s);
     updateDetailLive();
     openModal('detailModal');
+    recordView(id);
+    if (cooldownRemain(id) > 0) ensureCooldownTimer();
   }
 
   function fillDetailStatic(s) {
@@ -820,6 +1008,7 @@
     el.dMeta.innerHTML = chips + '<span class="d-meta-txt">전체 ' + rank + '위 · 1,000만 명 중 상위 ' + topPct(rank) + '%</span>';
     el.btnDelist.hidden = !s.user;
     el.btnEditProfile.hidden = !s.user;
+    el.btnCheerGift.hidden = !!s.user;
     el.btnShare.textContent = s.user ? '내 종목 링크 복사' : '링크 공유';
     el.qtyInput.value = '1';
     el.periodTabs.querySelectorAll('.ptab').forEach(function (b) {
@@ -949,6 +1138,26 @@
   }
 
   /* ─────────── 거래 ─────────── */
+  function cooldownRemain(id) {
+    if (!state.cooldowns || typeof state.cooldowns !== 'object') state.cooldowns = {};
+    var until = Number(state.cooldowns[id]) || 0;
+    return Math.max(0, until - Date.now());
+  }
+  function stopCooldownTimer() {
+    if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+  }
+  function ensureCooldownTimer() {
+    if (cooldownTimer) return;
+    cooldownTimer = setInterval(function () {
+      if (!detail) { stopCooldownTimer(); return; }
+      var s = findStock(detail.id);
+      if (!s) { stopCooldownTimer(); return; }
+      var cd = cooldownRemain(s.id);
+      updateTradeUI(s);
+      if (cd <= 0) stopCooldownTimer();
+    }, 100);
+  }
+
   function updateTradeUI(s) {
     if (!detail) return;
     var side = detail.side, qty = detail.qty, amount = s.price * qty;
@@ -957,6 +1166,7 @@
     });
     var h = state.holdings[s.id];
     var held = h ? h.qty : 0;
+    var cd = cooldownRemain(s.id);
     var msg = '';
     if (side === 'buy') {
       var newAvg = (held > 0 && h) ? (h.avg * held + amount) / (held + qty) : s.price;
@@ -967,6 +1177,8 @@
       el.estAfterLabel.textContent = '체결 후 보유';
       el.estAfterVal.textContent = qty > 0 ? fmt(held + qty) + '주 · 평단 ' + fmt(newAvg) + ' P' : fmt(held) + '주';
       if (qty < 1) msg = '수량을 1주 이상 입력해 주세요.';
+      else if (s.user && held >= OWN_STOCK_BUY_CAP) msg = '내 등록 종목은 공정한 랭킹을 위해 총 ' + OWN_STOCK_BUY_CAP + '주까지만 응원 매수할 수 있어요.';
+      else if (s.user && held + qty > OWN_STOCK_BUY_CAP) msg = '자기 종목 매수 상한(총 ' + OWN_STOCK_BUY_CAP + '주) · 지금은 최대 ' + fmt(OWN_STOCK_BUY_CAP - held) + '주까지 응원할 수 있어요.';
       else if (amount > state.cash) {
         var maxBuy = Math.floor(state.cash / s.price);
         msg = maxBuy >= 1
@@ -976,7 +1188,7 @@
       el.tradeBtn.className = 'btn trade-btn buy';
       el.tradeBtn.textContent = qty > 0 ? '응원 매수 · ' + fmtP(amount) : '응원 매수';
       var rate = Math.min(0.035, 0.0015 * qty);
-      el.impactText.textContent = qty > 0 ? '체결 시 이 종목 시세가 약 +' + (rate * 100).toFixed(2) + '% 움직여요.' : '';
+      el.impactText.textContent = qty > 0 ? '체결 시 이 종목 시세가 약 +' + (rate * 100).toFixed(2) + '% 움직여요.' + (s.user ? ' · 내 종목 매수 ' + fmt(held) + '/' + OWN_STOCK_BUY_CAP + '주' : '') : '';
     } else {
       el.estAmountLabel.textContent = '회수 금액';
       el.estAmountVal.textContent = fmtP(amount);
@@ -992,6 +1204,15 @@
       var rate2 = Math.min(0.03, 0.0012 * qty);
       el.impactText.textContent = qty > 0 ? '체결 시 이 종목 시세가 약 −' + (rate2 * 100).toFixed(2) + '% 움직여요.' : '';
     }
+    if (cd > 0) {
+      var secTxt = (cd / 1000).toFixed(1);
+      el.tradeBtn.textContent = '거래 쿨다운 · ' + secTxt + '초';
+      el.tradeMsg.textContent = '동일 종목 연속 거래 방지 쿨다운 · ' + secTxt + '초 후 다시 거래할 수 있어요.';
+      el.tradeMsg.classList.add('cool');
+      el.tradeBtn.disabled = true;
+      return;
+    }
+    el.tradeMsg.classList.remove('cool');
     el.tradeMsg.textContent = msg;
     el.tradeBtn.disabled = !!msg;
   }
@@ -1032,8 +1253,14 @@
     if (!s) return;
     var side = detail.side, qty = Math.floor(detail.qty);
     if (!(qty >= 1)) return;
+    if (cooldownRemain(s.id) > 0) { updateTradeUI(s); return; }
     var fill = s.price, amount = fill * qty;
+    var missionHit = false;
     if (side === 'buy') {
+      if (s.user) {
+        var ownedQty = state.holdings[s.id] ? state.holdings[s.id].qty : 0;
+        if (ownedQty >= OWN_STOCK_BUY_CAP || ownedQty + qty > OWN_STOCK_BUY_CAP) { updateTradeUI(s); return; }
+      }
       if (amount > state.cash) { updateTradeUI(s); return; }
       state.cash -= amount;
       var h = state.holdings[s.id] || { qty: 0, avg: 0 };
@@ -1042,7 +1269,8 @@
       state.holdings[s.id] = h;
       applyImpact(s, 1, qty);
       pushTrade('buy', s, qty, fill, amount);
-      showToast('응원 매수 체결 · ' + displayName(s) + ' ' + fmt(qty) + '주 · ' + fmtP(amount));
+      missionHit = markMission('firstBuy');
+      showToast('응원 매수 체결 · ' + displayName(s) + ' ' + fmt(qty) + '주 · ' + fmtP(amount) + (missionHit ? ' · 일일 미션 달성!' : ''));
     } else {
       var hh = state.holdings[s.id];
       if (!hh || hh.qty < qty) { updateTradeUI(s); return; }
@@ -1053,17 +1281,23 @@
       pushTrade('sell', s, qty, fill, amount);
       showToast('회수 체결 · ' + displayName(s) + ' ' + fmt(qty) + '주 · ' + fmtP(amount));
     }
+    if (!state.cooldowns || typeof state.cooldowns !== 'object') state.cooldowns = {};
+    state.cooldowns[s.id] = Date.now() + TRADE_COOLDOWN_MS;
     detail.qty = 1;
     el.qtyInput.value = '1';
     lastUpdate = Date.now();
     saveState();
     renderAll();
+    ensureCooldownTimer();
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
   }
 
   /* ─────────── 공유 / 신고 / 상장폐지 ─────────── */
   function shareUrlFor(s) {
     return location.href.split('#')[0].split('?')[0] + '?s=' + encodeURIComponent(s.id);
+  }
+  function qrUrlFor(s) {
+    return SITE_BASE + '?s=' + encodeURIComponent(s.id);
   }
   function legacyCopy(text) {
     try {
@@ -1507,23 +1741,42 @@
     ctx.fillStyle = col; ctx.fill();
     ctx.strokeStyle = '#0B0E14'; ctx.lineWidth = 4; ctx.stroke();
 
-    // 링크 필
-    cvRR(ctx, 68, 1152, W - 136, 68, 20);
+    // 링크 필 (좌측)
+    var linkW = 718;
+    cvRR(ctx, 68, 1136, linkW, 66, 20);
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#B8C1D1'; ctx.font = '600 28px ' + CARD_FONT;
+    ctx.fillStyle = '#B8C1D1';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var linkTxt = '86inho-arch.github.io/star-stock/?s=' + s.id;
-    var linkPx = cvFitPx(ctx, linkTxt, W - 136 - 48, '600', 28, 18);
+    var linkPx = cvFitPx(ctx, linkTxt, linkW - 44, '600', 27, 15);
     ctx.font = '600 ' + linkPx + 'px ' + CARD_FONT;
-    ctx.fillText(linkTxt, W / 2, 1152 + 35);
+    ctx.fillText(linkTxt, 68 + linkW / 2, 1136 + 34);
 
-    // 푸터 고지
+    // QR 코드 (우측 하단 · 실제 스캔 가능 · 외부 CDN 없음)
+    var qrBox = 210, qrX = W - 68 - qrBox, qrY = 1116;
+    if (window.StarQR) {
+      window.StarQR.draw(ctx, qrUrlFor(s), qrX, qrY, qrBox);
+    }
+    cvRR(ctx, qrX + 1, qrY + 1, qrBox - 2, qrBox - 2, 14);
+    ctx.strokeStyle = 'rgba(11,14,20,0.14)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // QR 안내 캡션 (좌측)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#8C97AA'; ctx.font = '600 20px ' + CARD_FONT;
+    ctx.fillText('QR 스캔으로 바로 열기', 70, 1234);
+
+    // 푸터 고지 (좌측 영역)
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#FFD873'; ctx.font = '700 27px ' + CARD_FONT;
-    ctx.fillText('STAR Stock · 내 네임밸류 모의 상장 게임', W / 2, 1268);
-    ctx.fillStyle = '#8C97AA'; ctx.font = '600 22px ' + CARD_FONT;
-    ctx.fillText('실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트', W / 2, 1306);
+    var cx2 = 68 + linkW / 2;
+    var ftTxt = 'STAR Stock · 내 네임밸류 모의 상장 게임';
+    var ftPx = cvFitPx(ctx, ftTxt, linkW, '700', 26, 18);
+    ctx.fillStyle = '#FFD873'; ctx.font = '700 ' + ftPx + 'px ' + CARD_FONT;
+    ctx.fillText(ftTxt, cx2, 1272);
+    var flTxt = '실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트';
+    var flPx = cvFitPx(ctx, flTxt, linkW, '600', 20, 13);
+    ctx.fillStyle = '#8C97AA'; ctx.font = '600 ' + flPx + 'px ' + CARD_FONT;
+    ctx.fillText(flTxt, cx2, 1304);
   }
 
   function buildShareCard(s, noLogo) {
@@ -1575,7 +1828,12 @@
 
   function fallbackCardShare(s) {
     copyText(displayName(s) + ' — 응원 지수 ' + fmt(s.price) + ' P | STAR Stock 가상 응원 거래소\n' + shareUrlFor(s)).then(function (ok) {
-      showToast(ok ? '이 브라우저는 파일 공유 미지원 · 링크를 복사했어요' : '공유하지 못했어요 · PNG 저장을 이용해 주세요', 'warn');
+      if (ok) {
+        var newly = markMission('cardShare');
+        showToast(newly ? '상장 카드 공유 완료! 일일 미션 달성 · +1,500 P 받기' : '이 브라우저는 파일 공유 미지원 · 링크를 복사했어요');
+      } else {
+        showToast('공유하지 못했어요 · PNG 저장을 이용해 주세요', 'warn');
+      }
     });
   }
   function shareCard() {
@@ -1592,7 +1850,8 @@
             title: displayName(s) + ' · STAR Stock',
             text: displayName(s) + ' — 응원 지수 ' + fmt(s.price) + ' P | STAR Stock 가상 응원 거래소'
           }).then(function () {
-            showToast('상장 카드를 공유했어요');
+            var newly = markMission('cardShare');
+            showToast(newly ? '상장 카드를 공유했어요 · 일일 미션 달성 (+1,500 P 받기)' : '상장 카드를 공유했어요');
           }).catch(function (err) {
             if (err && err.name === 'AbortError') return;
             fallbackCardShare(s);
@@ -1704,6 +1963,7 @@
     renderHeader();
     renderTicker();
     renderList();
+    renderDaily();
     if (activeTab === 'shop') renderShop();
     if (detail) updateDetailLive();
   }
@@ -1733,7 +1993,15 @@
     el.listMeta = $('listMeta');
     el.stockList = $('stockList');
     el.emptyState = $('emptyState');
+    el.adSlot = $('adSlot');
     el.toast = $('toast');
+
+    el.dailyBar = $('dailyBar'); el.btnAttend = $('btnAttend'); el.dbIco = $('dbIco');
+    el.dbAttendTitle = $('dbAttendTitle'); el.dbAttendSub = $('dbAttendSub');
+    el.btnMissions = $('btnMissions'); el.dbMissionSub = $('dbMissionSub');
+    el.dailyModal = $('dailyModal'); el.dailyStreakTxt = $('dailyStreakTxt');
+    el.streakTrack = $('streakTrack'); el.dailyAttendBtn = $('dailyAttendBtn');
+    el.dailyAttendNote = $('dailyAttendNote'); el.missionList = $('missionList');
 
     el.shopPanel = $('shopPanel');
     el.shopBalance = $('shopBalance');
@@ -1755,6 +2023,7 @@
     el.impactText = $('impactText'); el.tradeMsg = $('tradeMsg'); el.tradeBtn = $('tradeBtn');
     el.btnCard = $('btnCard'); el.btnShare = $('btnShare'); el.btnReport = $('btnReport'); el.btnDelist = $('btnDelist');
     el.btnEditProfile = $('btnEditProfile');
+    el.btnCheerGift = $('btnCheerGift');
 
     el.ipoRealName = $('ipoRealName'); el.ipoAlias = $('ipoAlias'); el.ipoAliasCount = $('ipoAliasCount');
     el.ipoMask = $('ipoMask'); el.ipoPreview = $('ipoPreview');
@@ -1782,6 +2051,23 @@
     el.btnIpo.addEventListener('click', openIpo);
     el.btnReset.addEventListener('click', askReset);
     el.btnPause.addEventListener('click', toggleLive);
+
+    // 출석 체크 · 오늘의 미션
+    el.btnAttend.addEventListener('click', function () {
+      if (attendedToday()) openDailyModal();
+      else checkAttendance();
+    });
+    el.btnMissions.addEventListener('click', openDailyModal);
+    el.dailyAttendBtn.addEventListener('click', checkAttendance);
+    el.missionList.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mission]');
+      if (b) claimMission(b.dataset.mission);
+    });
+
+    // 응원 선물 (프로토타입 안내)
+    el.btnCheerGift.addEventListener('click', function () {
+      showToast('응원 선물은 정식 서버 연동 시 1일 한도 내 단방향 선물로 오픈 예정이에요 · 재전송·현금화 불가', 'warn');
+    });
 
     // 공통: data-close / Esc
     document.addEventListener('click', function (e) {
@@ -1923,8 +2209,14 @@
       var s = findStock(detail.id); if (!s) return;
       var q = b.dataset.q;
       if (q === 'max') {
-        if (detail.side === 'buy') setQty(Math.min(9999, Math.floor(state.cash / s.price)));
-        else { var h = state.holdings[s.id]; setQty(h ? h.qty : 0); }
+        if (detail.side === 'buy') {
+          var maxBuyQ = Math.floor(state.cash / s.price);
+          if (s.user) {
+            var ownedQ = state.holdings[s.id] ? state.holdings[s.id].qty : 0;
+            maxBuyQ = Math.min(maxBuyQ, Math.max(0, OWN_STOCK_BUY_CAP - ownedQ));
+          }
+          setQty(Math.min(9999, maxBuyQ));
+        } else { var h = state.holdings[s.id]; setQty(h ? h.qty : 0); }
       } else {
         setQty(detail.qty + Number(q));
       }

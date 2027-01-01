@@ -64,6 +64,18 @@
 
 <main class="container" id="main">
 
+  <!-- ───────── 출석 체크 · 오늘의 미션 ───────── -->
+  <section class="daily-bar" id="dailyBar" aria-label="출석 체크와 오늘의 미션">
+    <button class="db-attend" id="btnAttend" type="button" aria-label="출석 체크">
+      <span class="db-ico" id="dbIco" aria-hidden="true">+</span>
+      <span class="db-txt"><b id="dbAttendTitle">출석 체크</b><small id="dbAttendSub">+3,000 P · 연속 0일차</small></span>
+    </button>
+    <button class="db-mission" id="btnMissions" type="button" aria-label="오늘의 미션 열기">
+      <span class="db-txt"><b>오늘의 미션</b><small id="dbMissionSub">0 / 3 완료</small></span>
+      <span class="db-chev" aria-hidden="true">›</span>
+    </button>
+  </section>
+
   <section class="ticker-card" id="tickerCard" aria-label="실시간 시세">
     <div class="ticker-head">
       <span class="live-tag" id="liveTag"><i class="live-dot"></i><span id="liveText">실시간 시세</span></span>
@@ -101,6 +113,18 @@
   <ul class="stock-list" id="stockList" aria-live="off"></ul>
   <div class="empty" id="emptyState" hidden></div>
 
+  <!-- ───────── 제휴·스폰서 배너 슬롯 (플레이스홀더 · 실제 광고 미삽입) ───────── -->
+  <section class="ad-slot" id="adSlot" aria-label="제휴·스폰서 배너 영역">
+    <div class="ad-card">
+      <div class="ad-tag">AD · SPONSOR</div>
+      <div class="ad-copy">
+        <b>제휴 · 스폰서 배너 영역</b>
+        <span>추후 애드센스 · 브랜드 협찬 연동 예정 · 현재는 광고가 게재되지 않습니다</span>
+      </div>
+      <div class="ad-emblem" aria-hidden="true">SS</div>
+    </div>
+  </section>
+
   <!-- ───────── 포인트 상점 ───────── -->
   <section class="shop-panel" id="shopPanel" hidden aria-label="포인트 상점">
     <div class="shop-hero">
@@ -134,7 +158,7 @@
         <button class="btn btn-ghost" id="btnNotice2" type="button">서비스 안내·약관</button>
         <button class="btn btn-danger-ghost" id="btnReset" type="button">초기화 (데모 리셋)</button>
       </div>
-      <div class="footer-copy">© 2027 STAR Stock · v2.0 · SS emblem</div>
+      <div class="footer-copy">© 2027 STAR Stock · v2.5 · SS emblem</div>
     </div>
   </div>
 </footer>
@@ -204,9 +228,15 @@
           <div class="tl"><span id="estAfterLabel">체결 후 보유</span><b id="estAfterVal">0주</b></div>
         </div>
         <div class="impact-text" id="impactText"></div>
+        <div class="fair-note" id="fairNote">공정한 랭킹을 위해 자기 종목 매수 상한(총 10주) · 거래 쿨다운(3초)이 적용됩니다.</div>
         <div class="trade-msg" id="tradeMsg" role="alert"></div>
         <button class="btn trade-btn buy" id="tradeBtn" type="button">응원 매수</button>
       </div>
+
+      <button class="cheer-gift" id="btnCheerGift" type="button" aria-label="응원 선물 안내">
+        <span class="cg-ico" aria-hidden="true">🎁</span>
+        <span class="cg-txt"><b>응원 선물 <i>준비 중</i></b><small>정식 서버 연동 시 1일 한도 내 단방향 응원 선물 오픈 (재전송·현금화 불가)</small></span>
+      </button>
 
       <div class="d-actions">
         <button class="d-act card" id="btnCard" type="button">상장 카드 저장/공유</button>
@@ -401,14 +431,52 @@
         </section>
         <section>
           <h3>6. 운영 · 수익화 구조</h3>
-          <p>현재는 무료 데모(v2)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다.</p>
+          <p>현재는 무료 데모(v2.5)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다. 랭킹 하단에 <b>제휴·스폰서 배너 영역(플레이스홀더)</b>이 준비되어 있으며 현재는 광고가 게재되지 않습니다.</p>
         </section>
         <section>
           <h3>7. 데이터 보관</h3>
-          <p>지갑·보유 종목·거래·직접 등록한 프로필·상점 구매·장착 기록·신고 기록은 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+          <p>지갑·보유 종목·거래·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록은 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+        </section>
+        <section>
+          <h3>8. 공정 거래 · 어뷰징 방지</h3>
+          <p>랭킹 공정성을 위해 <b>자기 등록 종목 응원 매수 상한(총 10주)</b>과 <b>동일 종목 연속 거래 쿨다운(3초)</b>이 적용됩니다. 상한을 넘는 매수는 버튼이 비활성화되며, 쿨다운 중에는 남은 시간이 표시됩니다.</p>
+        </section>
+        <section>
+          <h3>9. 출석·미션 보상 · 응원 선물</h3>
+          <p>출석 체크(하루 1회 +3,000 P)와 일일 미션 보상은 무료 응원 포인트(P)로 지급되며 현금 환전·P2P 거래는 불가합니다. <b>응원 선물</b>은 정식 서버 연동 시 1일 한도 내 단방향 선물로 오픈 예정이며 재전송·현금화는 불가합니다. (현재는 안내만 표시)</p>
         </section>
       </div>
       <button class="btn btn-ghost btn-block" data-close type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 출석 체크 · 오늘의 미션 ───────── -->
+<div class="modal" id="dailyModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dailyTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">DAILY REWARD</div>
+      <h2 id="dailyTitle">출석 체크 · 오늘의 미션</h2>
+      <p class="sheet-desc">매일 출석하고 간단한 미션을 완료하면 무료 응원 포인트(P)를 받을 수 있어요. 보상 포인트도 현금 환전은 불가합니다.</p>
+
+      <div class="attend-card">
+        <div class="attend-top">
+          <div>
+            <div class="attend-label">연속 출석</div>
+            <div class="attend-streak" id="dailyStreakTxt">연속 0일차</div>
+          </div>
+          <button class="btn btn-gold" id="dailyAttendBtn" type="button">출석 체크 +3,000 P</button>
+        </div>
+        <ol class="streak-track" id="streakTrack" aria-label="7일 연속 출석 현황"></ol>
+        <div class="attend-note" id="dailyAttendNote">하루 1회 +3,000 P · 매일 자정에 다시 출석할 수 있어요</div>
+      </div>
+
+      <div class="shop-section-title daily-missions-title">오늘의 미션 <small>하루 1회 · 직접 받기</small></div>
+      <div class="mission-list" id="missionList"></div>
+      <p class="form-note small">출석·미션 보상은 무료 응원 포인트(P)이며 현금 환전·P2P 거래는 불가합니다. 기록은 이 기기(localStorage)에만 저장됩니다.</p>
     </div>
   </div>
 </div>
@@ -431,6 +499,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="qr.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
