@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>STAR Stock — 무료 가상 응원 포인트 거래소</title>
-<meta name="description" content="STAR Stock은 실제 금융상품·주식이 아닌 무료 가상 응원 포인트 게임입니다. 100,000 P로 가상의 스타를 응원하고, 포인트 상점에서 프로필 프레임·뱃지·부스트로 꾸미세요. 현금 환전 불가.">
-<meta name="theme-color" content="#0B0E14">
+<title>STAR Stock — 무료 가상 응원 포인트 거래소 · 동창회 에디션</title>
+<meta name="description" content="STAR Stock은 실제 금융상품·주식이 아닌 무료 가상 응원 포인트 게임입니다. 동창회 모임을 만들고 졸업 연도로 출생연도·빠른년생을 자동 계산해 친구들과 응원 랭킹을 즐겨 보세요. 현금 환전 불가.">
+<meta name="theme-color" content="#F2F4F6">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="STAR Stock">
-<meta property="og:title" content="STAR Stock — 내 네임밸류 모의 상장 게임">
+<meta property="og:title" content="STAR Stock — 내 네임밸류 모의 상장 게임 · 동창회 에디션">
 <meta property="og:description" content="실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://86inho-arch.github.io/star-stock/">
@@ -24,9 +24,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="STAR Stock — 내 네임밸류 모의 상장 게임 · SS 모노그램">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="STAR Stock — 내 네임밸류 모의 상장 게임">
+<meta name="twitter:title" content="STAR Stock — 내 네임밸류 모의 상장 게임 · 동창회 에디션">
 <meta name="twitter:description" content="실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임">
 <meta name="twitter:image" content="https://86inho-arch.github.io/star-stock/og-image.png">
+<script>try{if(localStorage.getItem('starStock.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -36,28 +37,30 @@
 <header class="app-header">
   <div class="container header-inner">
     <a class="brand" href="./" aria-label="STAR Stock 홈">
-      <img class="brand-logo" src="icon.svg" alt="" width="40" height="40">
+      <img class="brand-logo" src="icon.svg" alt="" width="42" height="42">
       <span class="brand-text">
         <span class="brand-name">STAR <em>Stock</em></span>
-        <span class="brand-sub">가상 스타 응원 거래소</span>
+        <span class="brand-sub">가상 스타 응원 거래소 · 동창회</span>
       </span>
     </a>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="btnTheme" type="button" aria-label="다크 모드로 전환" aria-pressed="false" title="라이트 / 다크 모드">
+        <span class="theme-ico" id="themeIco" aria-hidden="true">☀️</span>
+      </button>
+      <button class="btn btn-gold" id="btnIpo" type="button"><span class="ipo-long">나도 </span>상장하기</button>
+    </div>
 
     <div class="wallet" id="walletCard" aria-live="polite">
       <div class="wallet-left">
         <span class="wallet-label">내 지갑</span>
         <span class="wallet-total"><b id="totalAssets">100,000</b><i>P</i></span>
+        <span class="wallet-cash">현금 <b id="cashVal">100,000</b> P</span>
       </div>
       <span class="ret-badge flat" id="returnBadge">0.00%</span>
-      <div class="wallet-cash">현금 <b id="cashVal">100,000</b> P</div>
-    </div>
-
-    <div class="header-actions">
-      <button class="btn btn-ghost" id="btnNotice" type="button" aria-label="서비스 안내 및 약관">
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.15" fill="currentColor"/></svg>
-        <span>안내</span>
+      <button class="icon-btn wallet-info" id="btnNotice" type="button" aria-label="서비스 안내 및 약관">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></svg>
       </button>
-      <button class="btn btn-gold" id="btnIpo" type="button">나도 상장하기</button>
     </div>
   </div>
 </header>
@@ -95,10 +98,16 @@
     <nav class="tabs" id="tabs" role="tablist" aria-label="종목 목록 구분">
       <button class="tab active" role="tab" aria-selected="true" data-tab="all" type="button">전체 랭킹</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="rising" type="button">급상승</button>
+      <button class="tab tab-group" role="tab" aria-selected="false" data-tab="group" type="button">동창회</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="portfolio" type="button">포트폴리오</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="new" type="button">신규 상장</button>
       <button class="tab tab-shop" role="tab" aria-selected="false" data-tab="shop" type="button">상점</button>
     </nav>
+
+    <div class="chips" id="filterChips" role="group" aria-label="전체 랭킹 필터" hidden>
+      <button class="chip-btn active" type="button" data-filter="all" aria-pressed="true">전체</button>
+      <button class="chip-btn" type="button" data-filter="new" aria-pressed="false">신규 상장</button>
+      <button class="chip-btn" type="button" data-filter="mine" aria-pressed="false">내 등록</button>
+    </div>
   </section>
 
   <div id="portfolioSummary" class="portfolio-summary" hidden></div>
@@ -123,6 +132,19 @@
       </div>
       <div class="ad-emblem" aria-hidden="true">SS</div>
     </div>
+  </section>
+
+  <!-- ───────── 동창회 그룹 보드 (v3) ───────── -->
+  <section class="group-panel" id="groupPanel" hidden aria-label="동창회 모임 보드">
+    <div class="gp-head">
+      <div>
+        <div class="sheet-kicker">CLASS REUNION</div>
+        <h2>동창회</h2>
+      </div>
+      <button class="btn btn-gold" id="btnGroupCreate" type="button">+ 우리 모임 만들기</button>
+    </div>
+    <p class="gp-desc">졸업 연도만 넣으면 <b>출생연도·빠른년생</b>이 자동으로 계산돼요. 모임별 1등~N위 랭킹과 <b>주간 MVP</b>를 보고, <b>단톡방 공유 카드</b>로 친구들에게 자랑해 보세요.</p>
+    <div class="group-list" id="groupList"></div>
   </section>
 
   <!-- ───────── 포인트 상점 ───────── -->
@@ -152,13 +174,13 @@
   <div class="container">
     <div class="footer-card">
       <div class="footer-title">STAR Stock은 무료 가상 응원 포인트 게임입니다</div>
-      <p>실제 금융상품·주식·증권이 아니며, 어떤 형태로도 현금 환전이 불가능합니다. 초기 프로필은 모두 가상의 인물이며 실존 인물과 무관합니다. 모든 데이터는 이 기기(브라우저)에만 저장됩니다.</p>
+      <p>실제 금융상품·주식·증권이 아니며, 어떤 형태로도 현금 환전이 불가능합니다. 초기 프로필은 모두 가상의 인물이며 실존 인물과 무관합니다. 동창회 모임·친구 한마디도 이 기기(브라우저)에만 저장되는 가상 게임 요소입니다.</p>
       <p class="footer-plan">운영 방향: 향후 광고·스폰서·프로필 부스트로 운영 예정 (현금 환전 불가)</p>
       <div class="footer-actions">
         <button class="btn btn-ghost" id="btnNotice2" type="button">서비스 안내·약관</button>
         <button class="btn btn-danger-ghost" id="btnReset" type="button">초기화 (데모 리셋)</button>
       </div>
-      <div class="footer-copy">© 2027 STAR Stock · v2.5 · SS emblem</div>
+      <div class="footer-copy">© 2027 STAR Stock · v3 동창회 에디션 · SS emblem</div>
     </div>
   </div>
 </footer>
@@ -245,6 +267,27 @@
         <button class="d-act danger" id="btnDelist" type="button" hidden>상장폐지(삭제)</button>
       </div>
       <button class="d-edit" id="btnEditProfile" type="button" hidden>활동명·한줄소개 수정</button>
+
+      <!-- ───────── 친구 한마디 (일촌평 댓글) ───────── -->
+      <section class="cmts" id="cmts" aria-label="친구 한마디">
+        <div class="cmts-head">
+          <h3>친구 한마디 <span id="cmtCount">(0)</span></h3>
+          <span class="cmts-sub">일촌평 · 60자까지</span>
+        </div>
+        <div class="cmt-list" id="cmtList"></div>
+        <div class="cmt-form">
+          <div class="cmt-who">
+            <label for="cmtAuthor">작성자</label>
+            <input class="cmt-author" id="cmtAuthor" type="text" maxlength="10" placeholder="닉네임 (자동 입력)" autocomplete="off">
+          </div>
+          <div class="cmt-row">
+            <input class="cmt-input" id="cmtInput" type="text" maxlength="60" placeholder="따뜻한 한마디를 남겨 주세요 (1~60자)" autocomplete="off" enterkeyhint="send">
+            <button class="cmt-send" id="cmtSubmit" type="button">등록</button>
+          </div>
+          <div class="cmt-err" id="cmtErr" role="alert" hidden></div>
+          <div class="cmt-hint"><span><b id="cmtLen">0</b> / 60</span><span>욕설·비방은 자동으로 걸러져요</span></div>
+        </div>
+      </section>
     </div>
   </div>
 </div>
@@ -306,7 +349,7 @@
         <span>본인 직접 등록이며 타인 사칭이 아닙니다. 언제든 상장폐지(삭제)할 수 있습니다.</span>
       </label>
       <p class="form-note">실존 연예인·타인의 이름이나 사진은 등록할 수 없으며, 위반 시 예고 없이 상장폐지됩니다. 프로필 사진은 이름 첫 글자로 만든 이니셜 아바타가 자동 적용됩니다.</p>
-      <p class="form-note small">v2 데모는 자가 입력 방식이며, 정식 오픈 시 PASS·카카오 본인인증 연동 예정입니다.</p>
+      <p class="form-note small">v3 데모는 자가 입력 방식이며, 정식 오픈 시 PASS·카카오 본인인증 연동 예정입니다.</p>
 
       <div class="form-error" id="ipoError" role="alert" hidden></div>
       <button class="btn btn-gold btn-block" id="ipoSubmit" type="button">상장하기</button>
@@ -334,7 +377,7 @@
       </div>
 
       <div class="field">
-        <label for="editBio"><span>한줄 소개</span><span class="opt">최대 60자</span></label>
+        <label for="editBio"><span>한 줄 소개</span><span class="opt">최대 60자</span></label>
         <textarea id="editBio" maxlength="60" rows="2"></textarea>
         <div class="hint"><span id="editBioCount">0</span>/60</div>
       </div>
@@ -347,6 +390,89 @@
 
       <div class="form-error" id="editError" role="alert" hidden></div>
       <button class="btn btn-gold btn-block" id="editSubmit" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 우리 모임 만들기 / 모임 입장 (동창회) ───────── -->
+<div class="modal" id="groupModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">CLASS REUNION</div>
+      <h2 id="groupModalTitle">우리 모임 만들기</h2>
+
+      <div class="seg" id="groupModeTabs" role="tablist" aria-label="모임 만들기 또는 입장">
+        <button class="seg-btn active" type="button" data-gmode="create" role="tab" aria-selected="true">우리 모임 만들기</button>
+        <button class="seg-btn" type="button" data-gmode="join" role="tab" aria-selected="false">모임 입장</button>
+      </div>
+
+      <div id="groupCreatePane">
+        <div class="field">
+          <label><span>학교 종류</span><span class="opt">출생연도 자동 계산 기준</span></label>
+          <div class="seg seg-grid" id="schoolTypeTabs" role="group" aria-label="학교 종류">
+            <button class="seg-btn" type="button" data-stype="초">초등</button>
+            <button class="seg-btn" type="button" data-stype="중">중학</button>
+            <button class="seg-btn active" type="button" data-stype="고">고등</button>
+            <button class="seg-btn" type="button" data-stype="대학">대학</button>
+            <button class="seg-btn" type="button" data-stype="기타">기타</button>
+          </div>
+          <div class="hint" id="schoolTypeHint">고등학교: 졸업연도 − 19 = 출생연도 (예: 2005년 졸업 → 86년생)</div>
+        </div>
+
+        <div class="field">
+          <label for="groupSchool"><span>학교명</span><span class="req">필수 · 2~12자</span></label>
+          <input id="groupSchool" type="text" maxlength="12" placeholder="예: 한빛고" autocomplete="off" enterkeyhint="next">
+        </div>
+
+        <div class="field">
+          <label for="groupGradYear"><span>졸업연도</span><span class="req">YYYY · 4자리</span></label>
+          <input id="groupGradYear" type="text" inputmode="numeric" maxlength="4" placeholder="예: 2005" autocomplete="off" enterkeyhint="done">
+        </div>
+
+        <div class="group-preview" id="groupPreview" aria-live="polite">
+          <span class="gp-pre-label">모임 이름 미리보기</span>
+          <b>학교명과 졸업연도를 입력하면 자동으로 계산돼요</b>
+          <small>표시 형식: {학교명} {YYYY}년 졸업 ({YY}년생 · 빠른 {YY+1}년생)</small>
+        </div>
+
+        <div class="form-error" id="groupError" role="alert" hidden></div>
+        <button class="btn btn-gold btn-block" id="groupCreateSubmit" type="button">모임 만들기</button>
+        <p class="form-note">모임은 이 기기에만 저장되는 가상 모임이며, 내 등록 종목이 이 모임에 소속돼요. 아직 상장 전이라면 모임을 만든 뒤 ‘나도 상장하기’로 이어집니다.</p>
+      </div>
+
+      <div id="groupJoinPane" hidden>
+        <p class="sheet-desc">들어갈 모임을 고르거나 <b>초대 코드</b>를 입력해 주세요. 내 등록 종목이 그 모임에 소속되고 모임 랭킹에 함께 올라가요.</p>
+        <div class="gjoin-list" id="groupJoinList"></div>
+        <div class="field">
+          <label for="groupCode"><span>초대 코드</span><span class="opt">영문·숫자 4~8자</span></label>
+          <input id="groupCode" type="text" maxlength="8" placeholder="예: HB2005" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <div class="form-error" id="groupError2" role="alert" hidden></div>
+        <button class="btn btn-gold btn-block" id="groupJoinSubmit" type="button">초대 코드로 입장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────── 모임 랭킹 카드 (단톡방 공유 카드) ───────── -->
+<div class="modal" id="groupCardModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="groupCardTitle" tabindex="-1">
+    <div class="sheet-grab"></div>
+    <button class="sheet-close" data-close type="button" aria-label="닫기">✕</button>
+    <div class="sheet-body">
+      <div class="sheet-kicker">SHARE CARD · 우리 모임 랭킹</div>
+      <h2 id="groupCardTitle">단톡방 공유 카드</h2>
+      <p class="sheet-desc">우리 모임 랭킹 카드를 세로 이미지(<b>PNG 1080×1350</b>)로 저장해 단톡방에 공유해 보세요. 카드의 <b>QR</b>을 스캔하면 이 모임이 바로 열려요.</p>
+      <div class="card-preview"><img id="groupCardImg" alt="모임 랭킹 카드 미리보기"></div>
+      <div class="card-actions">
+        <button class="btn btn-gold" id="groupCardDownloadBtn" type="button">PNG 저장</button>
+        <button class="btn btn-ghost" id="groupCardShareBtn" type="button">공유하기</button>
+      </div>
+      <p class="card-note">카드에는 ‘실제 금융상품 아님 · 무료 응원 게임 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
     </div>
   </div>
 </div>
@@ -366,7 +492,7 @@
         <button class="btn btn-gold" id="cardDownloadBtn" type="button">PNG 저장</button>
         <button class="btn btn-ghost" id="cardShareBtn" type="button">공유하기</button>
       </div>
-      <p class="form-note">카드에는 ‘실제 금융상품 아님 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
+      <p class="card-note">카드에는 ‘실제 금융상품 아님 · 현금 환전 불가’ 고지가 항상 포함됩니다.</p>
     </div>
   </div>
 </div>
@@ -415,7 +541,7 @@
         </section>
         <section>
           <h3>2. 가상 인물 · 본인 등록 원칙</h3>
-          <p>초기 랭킹의 16명은 모두 <b>가상의 인물</b>이며 실존 인물과 무관합니다. 프로필은 <b>본인만</b> 등록할 수 있으며, 타인 사칭이나 실존 연예인의 이름·사진 도용은 금지합니다. 등록 시 "본인 직접 등록이며 타인 사칭이 아닙니다"에 동의해야 합니다. 실명·활동명은 자가 입력 방식이며, v2 데모에서는 PASS·카카오 본인인증 연동 전입니다.</p>
+          <p>초기 랭킹의 16명은 모두 <b>가상의 인물</b>이며 실존 인물과 무관합니다. 프로필은 <b>본인만</b> 등록할 수 있으며, 타인 사칭이나 실존 연예인의 이름·사진 도용은 금지합니다. 등록 시 "본인 직접 등록이며 타인 사칭이 아닙니다"에 동의해야 합니다. 실명·활동명은 자가 입력 방식이며, v3 데모에서는 PASS·카카오 본인인증 연동 전입니다.</p>
         </section>
         <section>
           <h3>3. 실명 표시 · 활동명</h3>
@@ -431,11 +557,11 @@
         </section>
         <section>
           <h3>6. 운영 · 수익화 구조</h3>
-          <p>현재는 무료 데모(v2.5)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다. 랭킹 하단에 <b>제휴·스폰서 배너 영역(플레이스홀더)</b>이 준비되어 있으며 현재는 광고가 게재되지 않습니다.</p>
+          <p>현재는 무료 데모(v3)입니다. 향후 <b>광고·스폰서·프로필 부스트</b>(선택형 유료 노출)로 운영할 예정이며, 이 경우에도 응원 포인트의 현금 환전은 제공하지 않습니다. 랭킹 하단에 <b>제휴·스폰서 배너 영역(플레이스홀더)</b>이 준비되어 있으며 현재는 광고가 게재되지 않습니다.</p>
         </section>
         <section>
           <h3>7. 데이터 보관</h3>
-          <p>지갑·보유 종목·거래·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록은 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
+          <p>지갑·보유 종목·거래·직접 등록한 프로필·상점 구매·장착 기록·신고 기록·출석/미션 보상 기록·동창회 모임·친구 한마디는 모두 이 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 지우거나 하단의 <b>초기화(데모 리셋)</b>를 누르면 모두 삭제됩니다.</p>
         </section>
         <section>
           <h3>8. 공정 거래 · 어뷰징 방지</h3>
@@ -444,6 +570,10 @@
         <section>
           <h3>9. 출석·미션 보상 · 응원 선물</h3>
           <p>출석 체크(하루 1회 +3,000 P)와 일일 미션 보상은 무료 응원 포인트(P)로 지급되며 현금 환전·P2P 거래는 불가합니다. <b>응원 선물</b>은 정식 서버 연동 시 1일 한도 내 단방향 선물로 오픈 예정이며 재전송·현금화는 불가합니다. (현재는 안내만 표시)</p>
+        </section>
+        <section>
+          <h3>10. 동창회 모임 · 친구 한마디</h3>
+          <p><b>동창회 모임</b>과 <b>친구 한마디(일촌평)</b>는 이 기기에만 저장되는 가상 게임 요소입니다. 졸업 연도로 계산되는 출생연도·빠른년생은 한국 학제 기준의 <b>참고용 자동 계산</b>이며 실제와 다를 수 있습니다. 모임 생성·입장은 내 등록 종목을 해당 모임에 소속시키며, 언제든 연결을 해제할 수 있습니다. 친구 한마디는 1~60자로 제한되고 욕설·비방 표현은 자동으로 차단되며, 부적절한 댓글은 <b>신고</b>하거나 내가 쓴 댓글을 <b>삭제</b>할 수 있습니다. <b>단톡방 공유 카드</b>의 QR에는 모임 주소만 담기며 개인정보는 포함되지 않습니다.</p>
         </section>
       </div>
       <button class="btn btn-ghost btn-block" data-close type="button">확인</button>

@@ -1,16 +1,19 @@
 /* ══════════════════════════════════════════════
-   STAR Stock — v2.5
+   STAR Stock — v3 (동창회 에디션 · 토스 × 피클 리디자인)
    실제 금융상품·주식 아님 · 현금 환전 불가 · 무료 가상 응원 포인트 게임
    초기 프로필 16명은 모두 가상의 인물입니다. 실존 인물과 무관합니다.
    v2: 포인트 상점(프레임·뱃지·부스트) · 실명/활동명 등록·마스킹 · 상장 카드 PNG
    v2.5: 상장 카드 QR · 일일 출석/미션 보상 · 공정 거래 장치(자기 종목 10주 상한 · 3초 쿨다운) · 광고 슬롯 · 응원 선물 안내
+   v3: 토스×피클 라이트/다크 테마 · 동창회 모임 보드(졸업연도→출생연도·빠른년생 자동 계산) ·
+       친구 한마디(일촌평 댓글) · 단톡방 공유 카드(PNG+QR) · ?g= 딥링크
    ══════════════════════════════════════════════ */
 (function () {
   'use strict';
 
   /* ─────────── 상수 ─────────── */
-  var STORAGE_KEY = 'starStock.v2';
+  var STORAGE_KEY = 'starStock.v2';      // v2→v3 자동 마이그레이션을 위해 저장 키 유지
   var LEGACY_KEY = 'starStock.v1';
+  var THEME_KEY = 'starStock.theme';
   var SITE_BASE = 'https://86inho-arch.github.io/star-stock/';
   var INITIAL_CASH = 100000;
   var NEW_LISTING_PRICE = 10000;
@@ -61,7 +64,39 @@
   var ITEM_MAP = {};
   SHOP_ITEMS.forEach(function (it) { ITEM_MAP[it.id] = it; });
 
-  var TAB_TITLES = { all: '전체 랭킹', rising: '급상승', portfolio: '내 포트폴리오', 'new': '신규 상장', shop: '포인트 상점' };
+  var TAB_TITLES = { all: '전체 랭킹', rising: '급상승', group: '동창회', portfolio: '내 포트폴리오', shop: '포인트 상점' };
+
+  /* ─────────── v3: 동창회 · 학교 종류 · 출생연도 자동 계산 ───────────
+     한국 학제 기준: 고등학교 졸업연도 − 19 = 출생연도 (예: 2005년 졸업 → 86년생 · 빠른 87년생)
+     중학교 − 16, 초등학교 − 13, 대학교(4년제) − 24, 기타 − 19 */
+  var SCHOOL_TYPES = [
+    { key: '초', label: '초등학교', exampleSchool: '한빛초', exampleYear: 2011, offset: 13, hint: '초등학교: 졸업연도 − 13 = 출생연도 (예: 2011년 졸업 → 98년생)' },
+    { key: '중', label: '중학교', exampleSchool: '한빛중', exampleYear: 2008, offset: 16, hint: '중학교: 졸업연도 − 16 = 출생연도 (예: 2008년 졸업 → 92년생)' },
+    { key: '고', label: '고등학교', exampleSchool: '한빛고', exampleYear: 2005, offset: 19, hint: '고등학교: 졸업연도 − 19 = 출생연도 (예: 2005년 졸업 → 86년생)' },
+    { key: '대학', label: '대학교', exampleSchool: '한빛대', exampleYear: 2018, offset: 24, hint: '대학교(4년제): 졸업연도 − 24 = 출생연도 (예: 2018년 졸업 → 94년생)' },
+    { key: '기타', label: '기타', exampleSchool: '한빛학교', exampleYear: 2005, offset: 19, hint: '기타: 졸업연도 − 19 = 출생연도 (예: 2005년 졸업 → 86년생)' }
+  ];
+  var SCHOOL_MAP = {};
+  SCHOOL_TYPES.forEach(function (t) { SCHOOL_MAP[t.key] = t; });
+
+  /* 초기 가상 샘플 동창회 3개 (모두 가상 학교명 · 가상 인물만 배정) */
+  var SEED_GROUPS = [
+    { id: 'g_hanbit05', code: 'HB2005', schoolType: '고', school: '한빛고', gradYear: 2005 },
+    { id: 'g_saesol12', code: 'SS2012', schoolType: '고', school: '새솔고', gradYear: 2012 },
+    { id: 'g_pureun18', code: 'PD2018', schoolType: '대학', school: '푸른대', gradYear: 2018 }
+  ];
+  /* 16명 가상 인물 → 샘플 모임 배정 (6 / 5 / 5) */
+  var SEED_GROUP_OF = {
+    s01: 'g_hanbit05', s03: 'g_hanbit05', s06: 'g_hanbit05', s09: 'g_hanbit05', s12: 'g_hanbit05', s15: 'g_hanbit05',
+    s02: 'g_saesol12', s05: 'g_saesol12', s08: 'g_saesol12', s11: 'g_saesol12', s14: 'g_saesol12',
+    s04: 'g_pureun18', s07: 'g_pureun18', s10: 'g_pureun18', s13: 'g_pureun18', s16: 'g_pureun18'
+  };
+  var GROUP_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  /* 친구 한마디(일촌평) 금칙어 — 간단 욕설/비방 필터 */
+  var BAD_WORDS = ['시발', '씨발', '시팔', '씨팔', '개새끼', '새끼', '병신', '지랄', '닥쳐', '꺼져', '죽어', '미친놈', '미친년', '바보', '멍청', '등신', '한심', '엿먹', '패드립', '니엄마', '니애미', '좆', '씹', '창녀', '걸레', 'fuck', 'shit', 'bitch'];
+  var CMT_MAX = 60;
+  var CMT_AUTHOR_MAX = 10; 
 
   /* ─────────── 런타임 상태 ─────────── */
   var state = null;
@@ -77,11 +112,17 @@
   var modalStack = [];
   var lastFocus = null;
   var activeTab = 'all';
+  var newFilter = 'all';       // 전체 랭킹 내 필터 칩: all | new | mine
   var searchQuery = '';
   var tickerSig = '';
   var el = {};
   var cardDataUrl = '';
   var cardBlob = null;
+  var groupCardDataUrl = '';
+  var groupCardBlob = null;
+  var groupCardId = null;
+  var groupMode = 'create';
+  var newGroupType = '고';
   var logoPromise = null;
   var logoImg = null;
   var cooldownTimer = null;
@@ -164,6 +205,229 @@
   function displayName(s) {
     if (!s) return '';
     return composeDisplayName(s.realName, s.alias || s.name, s.maskReal);
+  }
+
+  /* ─────────── 테마 (라이트 기본 + 다크 토글) ─────────── */
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+  function applyTheme(th, persist) {
+    th = th === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', th);
+    if (el.themeIco) el.themeIco.textContent = th === 'dark' ? '🌙' : '☀️';
+    if (el.btnTheme) {
+      el.btnTheme.setAttribute('aria-pressed', String(th === 'dark'));
+      el.btnTheme.setAttribute('aria-label', th === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+      el.btnTheme.setAttribute('title', th === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', th === 'dark' ? '#0B0E14' : '#F2F4F6');
+    if (persist) { try { localStorage.setItem(THEME_KEY, th); } catch (e) { } }
+    if (state && detail) { var ds = findStock(detail.id); if (ds) drawChart(ds); }
+  }
+  function toggleTheme() {
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    applyTheme(next, true);
+    showToast(next === 'dark' ? '다크 모드로 전환했어요' : '라이트 모드로 전환했어요');
+  }
+  function palette() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(n, f) { var x = (cs.getPropertyValue(n) || '').trim(); return x || f; }
+    return {
+      up: v('--up', '#F04452'), down: v('--down', '#3182F6'), flat: v('--flat', '#8B95A1'),
+      line: v('--line-2', '#D7DCE1'),
+      dotStroke: currentTheme() === 'dark' ? '#141A26' : '#FFFFFF'
+    };
+  }
+
+  /* ─────────── v3: 졸업 연도 → 출생연도 · 빠른년생 자동 계산 ─────────── */
+  function schoolMeta(type) { return SCHOOL_MAP[type] || SCHOOL_MAP['기타']; }
+  function yyOf(year) { return pad2(((Number(year) % 100) + 100) % 100); }
+  function birthOf(g) { return Number(g.gradYear) - schoolMeta(g.schoolType).offset; }
+  function birthLabel(g) { var b = birthOf(g); return yyOf(b) + '년생 · 빠른 ' + yyOf(b + 1) + '년생'; }
+  function groupName(g) { return g.school + ' ' + g.gradYear + '년 졸업'; }
+  function groupTitle(g) { return groupName(g) + ' (' + birthLabel(g) + ')'; }
+
+  /* ─────────── v3: 동창회 모임 상태 · 계산 ─────────── */
+  function defaultGroups() {
+    var now = Date.now();
+    return SEED_GROUPS.map(function (g, i) {
+      return { id: g.id, code: g.code, schoolType: g.schoolType, school: g.school, gradYear: g.gradYear, createdAt: now - (3 - i) * 1000, seed: true };
+    });
+  }
+  function normalizeGroups(list) {
+    var out = [];
+    if (Array.isArray(list)) {
+      list.forEach(function (x) {
+        if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.school !== 'string') return;
+        var st = (typeof x.schoolType === 'string' && SCHOOL_MAP[x.schoolType]) ? x.schoolType : '고';
+        var yr = Number(x.gradYear); if (!isFinite(yr)) yr = 2005;
+        var code = (typeof x.code === 'string' && /^[A-Z0-9]{4,8}$/.test(x.code.toUpperCase())) ? x.code.toUpperCase() : ('G' + String(hashStr(x.id) % 100000).padStart(5, '0'));
+        out.push({ id: x.id, code: code, schoolType: st, school: String(x.school).slice(0, 12), gradYear: Math.round(yr), createdAt: typeof x.createdAt === 'number' ? x.createdAt : Date.now() });
+      });
+    }
+    if (!out.length) return defaultGroups();
+    // 샘플 모임 3개가 빠져 있으면(예: 별도 상태) 보충
+    SEED_GROUPS.forEach(function (sg) {
+      var has = out.some(function (o) { return o.id === sg.id; });
+      if (!has) out.push({ id: sg.id, code: sg.code, schoolType: sg.schoolType, school: sg.school, gradYear: sg.gradYear, createdAt: 0, seed: true });
+    });
+    return out;
+  }
+  function findGroupById(id) {
+    if (!state || !Array.isArray(state.groups)) return null;
+    for (var i = 0; i < state.groups.length; i++) if (state.groups[i].id === id) return state.groups[i];
+    return null;
+  }
+  function findGroupByCode(code) {
+    if (!state || !Array.isArray(state.groups) || !code) return null;
+    var c = String(code).trim().toUpperCase();
+    for (var i = 0; i < state.groups.length; i++) {
+      if (state.groups[i].code === c || state.groups[i].id.toUpperCase() === c) return state.groups[i];
+    }
+    return null;
+  }
+  function groupMembers(gid) {
+    return state.stocks.filter(function (s) { return s.groupId === gid; });
+  }
+  function weekChg(s) {
+    var w = s && s.hist && s.hist.w1;
+    if (!w || w.length < 2 || !(w[0] > 0)) return 0;
+    return (s.price - w[0]) / w[0] * 100;
+  }
+  function groupBoard(g) {
+    var mem = groupMembers(g.id).slice().sort(function (a, b) {
+      if (b.price !== a.price) return b.price - a.price;
+      return a.id < b.id ? -1 : 1;
+    });
+    var mvpId = null, best = -Infinity;
+    mem.forEach(function (s) {
+      var w = weekChg(s);
+      if (mvpId === null || w > best) { best = w; mvpId = s.id; }
+    });
+    return { members: mem, mvpId: mvpId, mvpWeek: mvpId ? best : 0 };
+  }
+  function genGroupCode() {
+    for (var t = 0; t < 50; t++) {
+      var c = '';
+      for (var i = 0; i < 6; i++) c += GROUP_CODE_CHARS[Math.floor(Math.random() * GROUP_CODE_CHARS.length)];
+      var dup = state.groups.some(function (g) { return g.code === c; });
+      if (!dup) return c;
+    }
+    return 'G' + String(Date.now() % 100000).padStart(5, '0');
+  }
+
+  /* ─────────── v3: 친구 한마디(일촌평) ─────────── */
+  function seedComments() {
+    var now = Date.now();
+    var H = 3600 * 1000;
+    var raw = {
+      s01: [
+        { a: '박지훈', t: '야 요즘 잘 나가는구나! 다음 모임 총무 당첨ㅋㅋ', h: 5 },
+        { a: '김서연', t: '라이브 무대 진짜 멋졌어 · 우리 반 자랑거리 ㅎㅎ', h: 27 }
+      ],
+      s02: [
+        { a: '이준', t: '드라마 주연 축하해!! 다음 모임 때 사인 받을게ㅋㅋ', h: 9 },
+        { a: '최유리', t: '어릴 때부터 연기 잘하더니 결국 해냈네 · 축하해!', h: 40 }
+      ],
+      s03: [
+        { a: '정민아', t: '오랜만에 영상 봤는데 웃겨서 한참 봤어 ㅋㅋㅋ', h: 14 }
+      ],
+      s04: [
+        { a: '한예린', t: '스타일 진짜 좋다 · 우리 모임 패션왕 인정!', h: 20 }
+      ],
+      s05: [
+        { a: '강현우', t: '자작곡 들어봤어 · 다음 모임에서 라이브 한 곡 해줘!', h: 31 }
+      ],
+      s06: [
+        { a: '윤소라', t: '눈빛 연기 뭐야 · 다음 모임 총무 당첨ㅋㅋ', h: 18 }
+      ],
+      s07: [
+        { a: '전지호', t: '새벽 방송 보다가 잠 깼어 ㅋㅋㅋ 다음엔 우리 모임 이름도 불러 줘', h: 7 }
+      ],
+      s10: [
+        { a: '오동민', t: '요리 영상 보고 따라했는데 성공! 다음 모임엔 이거 들고 갈게', h: 23 }
+      ],
+      s13: [
+        { a: '김서연', t: '그림 너무 좋다 · 우리 동창회 공식 일러스트레이터 합격!', h: 12 }
+      ],
+      s14: [
+        { a: '신하은', t: '노래 진짜 잘 부른다 · 다음 모임 노래방 1등 예약', h: 16 }
+      ]
+    };
+    var out = {};
+    Object.keys(raw).forEach(function (sid) {
+      out[sid] = raw[sid].map(function (c, i) {
+        return { id: 'c_seed_' + sid + '_' + i, author: c.a, text: c.t, at: now - c.h * H, mine: false, reported: false };
+      });
+    });
+    return out;
+  }
+  function normalizeComment(c) {
+    if (!c || typeof c !== 'object') return null;
+    var text = String(c.text == null ? '' : c.text).replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    if (Array.from(text).length > CMT_MAX) text = Array.from(text).slice(0, CMT_MAX).join('');
+    var author = String(c.author == null ? '' : c.author).replace(/\s+/g, ' ').trim();
+    if (!author) author = '일촌';
+    if (Array.from(author).length > CMT_AUTHOR_MAX) author = Array.from(author).slice(0, CMT_AUTHOR_MAX).join('');
+    return {
+      id: typeof c.id === 'string' && c.id ? c.id : 'c' + hashStr(text + author + (c.at || '')).toString(36),
+      author: author, text: text,
+      at: typeof c.at === 'number' && isFinite(c.at) ? c.at : Date.now(),
+      mine: !!c.mine, reported: !!c.reported
+    };
+  }
+  function initComments(data) {
+    if (!data.comments || typeof data.comments !== 'object' || Array.isArray(data.comments)) data.comments = {};
+    if (!data.seedComments) {
+      var seeds = seedComments();
+      Object.keys(seeds).forEach(function (k) { if (!Array.isArray(data.comments[k])) data.comments[k] = seeds[k]; });
+      data.seedComments = true;
+    }
+    Object.keys(data.comments).forEach(function (k) {
+      if (!Array.isArray(data.comments[k])) { delete data.comments[k]; return; }
+      var arr = [];
+      data.comments[k].forEach(function (c) { var nc = normalizeComment(c); if (nc) arr.push(nc); });
+      if (arr.length) data.comments[k] = arr; else delete data.comments[k];
+    });
+    return data.comments;
+  }
+  function getComments(stockId) {
+    if (!state.comments || typeof state.comments !== 'object') state.comments = {};
+    if (!Array.isArray(state.comments[stockId])) state.comments[stockId] = [];
+    return state.comments[stockId];
+  }
+  function filterNormalize(t) {
+    return String(t || '').toLowerCase().replace(/[\s\-_.,~!@#$%^&*()+=|\\/:;"'<>{}\[\]?]/g, '');
+  }
+  function badWordIn(text) {
+    var norm = filterNormalize(text);
+    if (!norm) return null;
+    var collapsed = norm.replace(/(.)\1+/g, '$1');
+    for (var i = 0; i < BAD_WORDS.length; i++) {
+      var w = BAD_WORDS[i];
+      if (norm.indexOf(w) !== -1 || collapsed.indexOf(w) !== -1) return w;
+    }
+    return null;
+  }
+  function timeAgo(ts) {
+    var diff = Date.now() - ts;
+    if (!isFinite(diff) || diff < 0) diff = 0;
+    var m = Math.floor(diff / 60000);
+    if (m < 1) return '방금 전';
+    if (m < 60) return m + '분 전';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + '시간 전';
+    var d = Math.floor(h / 24);
+    if (d < 7) return d + '일 전';
+    var dt = new Date(ts);
+    return (dt.getMonth() + 1) + '.' + dt.getDate() + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+  }
+  function defaultCmtAuthor() {
+    if (state && typeof state.cmtAuthorName === 'string' && state.cmtAuthorName) return state.cmtAuthorName;
+    var mine = (state && state.stocks) ? getUserStock() : null;
+    return (mine && (mine.alias || '').trim()) || '일촌';
   }
 
   /* ─────────── 일일 출석 · 미션 상태 ─────────── */
@@ -389,12 +653,14 @@
     var w1 = genSeries(price, W1_LEN, wTrend, 0.009, rnd);
     var m1 = genSeries(price, M1_LEN, mTrend, 0.015, rnd);
     var listedAt = p.hoursAgo != null ? now - p.hoursAgo * 3600 * 1000 : now - p.daysAgo * 86400 * 1000;
+    var sid = 's' + String(idx + 1).padStart(2, '0');
     return {
-      id: 's' + String(idx + 1).padStart(2, '0'),
+      id: sid,
       name: p.name, category: p.category, bio: p.bio,
       price: price, prevClose: d1[0],
       hist: { d1: d1, w1: w1, m1: m1 },
-      listedAt: listedAt, isNew: !!p.isNew, user: false, updatedAt: now
+      listedAt: listedAt, isNew: !!p.isNew, user: false, updatedAt: now,
+      groupId: SEED_GROUP_OF[sid] || null
     };
   }
 
@@ -406,9 +672,11 @@
     var now = Date.now();
     var stocks = SEED_PEOPLE.map(function (p, i) { return buildSeedStock(p, i, now); });
     return {
-      v: 2.5, cash: INITIAL_CASH, holdings: {}, stocks: stocks,
+      v: 3, cash: INITIAL_CASH, holdings: {}, stocks: stocks,
       trades: [], reports: [], settings: { live: true }, shop: defaultShop(),
-      daily: defaultDaily(), cooldowns: {}
+      daily: defaultDaily(), cooldowns: {},
+      groups: defaultGroups(), comments: seedComments(), seedComments: true,
+      pendingGroupId: null, cmtAuthorName: ''
     };
   }
 
@@ -473,7 +741,24 @@
       if (!isFinite(v) || v <= nowTs) delete data.cooldowns[k];
       else data.cooldowns[k] = v;
     });
-    data.v = 2.5;
+    // v3: 동창회 모임 · 친구 한마디 · 딥링크 대기 모임 (v2.5 데이터 자동 이관)
+    data.groups = normalizeGroups(data.groups);
+    data.comments = initComments(data);
+    data.seedComments = true;
+    if (typeof data.pendingGroupId !== 'string') data.pendingGroupId = null;
+    if (typeof data.cmtAuthorName !== 'string') data.cmtAuthorName = '';
+    var gids = {};
+    data.groups.forEach(function (g) { gids[g.id] = true; });
+    for (var si = 0; si < data.stocks.length; si++) {
+      var stk = data.stocks[si];
+      if (stk.user) {
+        if (typeof stk.groupId !== 'string' || !gids[stk.groupId]) stk.groupId = null;
+      } else if (typeof stk.groupId !== 'string' || !gids[stk.groupId]) {
+        stk.groupId = SEED_GROUP_OF[stk.id] && gids[SEED_GROUP_OF[stk.id]] ? SEED_GROUP_OF[stk.id] : null;
+      }
+    }
+    if (data.pendingGroupId && !gids[data.pendingGroupId]) data.pendingGroupId = null;
+    data.v = 3;
     return data;
   }
 
@@ -702,7 +987,7 @@
     } else if (hold && hold.qty > 0) {
       sub = '보유 ' + fmt(hold.qty) + '주 <span class="sep">·</span> 상위 ' + topPct(rank) + '%';
     } else {
-      sub = '1,000만 명 중 상위 ' + topPct(rank) + '%';
+      sub = '전체 상위 ' + topPct(rank) + '%';
     }
     return '<li class="row' + (boosted ? ' boosted' : '') + '" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' ' + esc(s.category) + ', ' + fmt(s.price) + ' 포인트, ' + fmtPct(chg) + ' 상세 보기">' +
       '<span class="rank' + (rank <= 3 ? ' top rank-' + rank : '') + '">' + rank + '</span>' +
@@ -750,20 +1035,88 @@
     '</button>';
   }
 
+  /* ─────────── v3: 동창회 모임 보드 ─────────── */
+  function renderGroups() {
+    if (!el.groupList) return;
+    var mine = getUserStock();
+    var myGid = mine && mine.groupId ? mine.groupId : null;
+    if (!state.groups || !state.groups.length) {
+      el.groupList.innerHTML = '<div class="group-empty">아직 모임이 없어요. ‘우리 모임 만들기’로 첫 모임을 만들어 보세요.</div>';
+      return;
+    }
+    var html = state.groups.map(function (g) {
+      var b = groupBoard(g);
+      var isMine = myGid === g.id;
+      var rows = b.members.map(function (s, i) {
+        var rk = i + 1, chg = changePct(s), cls = clsOf(chg), nm = displayName(s);
+        var wc = weekChg(s);
+        var isMvp = b.mvpId === s.id;
+        var badges = '';
+        if (isMvp) badges += '<span class="mvp-badge">MVP</span>';
+        if (s.user) badges += '<span class="badge badge-mine">내 등록</span>';
+        return '<li class="grow' + (rk === 1 ? ' top1' : '') + (s.user ? ' isme' : '') + '" data-id="' + s.id + '" tabindex="0" role="button" aria-label="' + esc(nm) + ' 모임 ' + rk + '위, ' + fmt(s.price) + ' 포인트">' +
+          '<span class="grow-rank">' + rk + '</span>' +
+          avatarHtml(s) +
+          '<div class="grow-main"><div class="grow-name"><span class="name">' + esc(nm) + '</span>' + badges + '</div>' +
+            '<div class="grow-sub">모임 ' + rk + '위 · 주간 ' + fmtPct(wc) + '</div></div>' +
+          '<div class="grow-price"><b>' + fmt(s.price) + '<i>P</i></b><span class="' + cls + '">' + arrowOf(cls) + ' ' + fmtPct(chg) + '</span></div>' +
+        '</li>';
+      }).join('');
+      if (!rows) rows = '<li class="group-empty">아직 이 모임에 소속된 종목이 없어요. ‘모임 입장’으로 내 종목을 연결해 보세요.</li>';
+      var mvpHtml = '';
+      if (b.mvpId) {
+        mvpHtml = '<div class="gc-mvp"><span class="crown" aria-hidden="true">👑</span><span>주간 MVP</span><b>' + esc(displayName(findStock(b.mvpId))) + '</b>' +
+          '<span class="' + clsOf(b.mvpWeek) + '">' + arrowOf(clsOf(b.mvpWeek)) + ' ' + fmtPct(b.mvpWeek) + '</span></div>';
+      }
+      return '<article class="group-card' + (isMine ? ' mine' : '') + '" data-group="' + esc(g.id) + '">' +
+        '<div class="gc-head">' +
+          '<span class="gc-emblem" aria-hidden="true">' + esc(firstChar(g.school)) + '</span>' +
+          '<div class="gc-titles"><h3 class="gc-title">' + esc(groupName(g)) + ' <em>(' + esc(birthLabel(g)) + ')</em></h3>' +
+            '<div class="gc-meta"><span class="gc-code">초대 코드 <b>' + esc(g.code) + '</b></span><span>' + esc(schoolMeta(g.schoolType).label) + '</span></div></div>' +
+          (isMine ? '<span class="gc-mine-tag">내 모임 ✓</span>' : '<span class="gc-count">' + b.members.length + '명</span>') +
+        '</div>' +
+        mvpHtml +
+        '<ol class="gc-rank">' + rows + '</ol>' +
+        '<div class="gc-actions">' +
+          '<button class="btn btn-mint" type="button" data-group-card="' + esc(g.id) + '">단톡방 공유 카드</button>' +
+          (isMine
+            ? '<button class="btn btn-ghost" type="button" data-group-leave="' + esc(g.id) + '">모임 나가기</button>'
+            : '<button class="btn btn-ghost" type="button" data-group-join="' + esc(g.id) + '">모임 입장</button>') +
+        '</div>' +
+      '</article>';
+    }).join('');
+    el.groupList.innerHTML = html;
+  }
+
   function renderList() {
     var isShop = activeTab === 'shop';
-    el.searchBox.hidden = isShop;
-    el.listHead.hidden = isShop;
+    var isGroup = activeTab === 'group';
+    el.searchBox.hidden = isShop || isGroup;
+    el.listHead.hidden = isShop || isGroup;
+    if (el.filterChips) el.filterChips.hidden = isShop || isGroup || activeTab !== 'all';
     if (isShop) {
       el.portfolioSummary.hidden = true;
       el.boostBanner.hidden = true;
       el.stockList.hidden = true;
       el.emptyState.hidden = true;
       el.adSlot.hidden = true;
+      el.groupPanel.hidden = true;
       el.shopPanel.hidden = false;
       return;
     }
+    if (isGroup) {
+      el.portfolioSummary.hidden = true;
+      el.boostBanner.hidden = true;
+      el.stockList.hidden = true;
+      el.emptyState.hidden = true;
+      el.adSlot.hidden = true;
+      el.shopPanel.hidden = true;
+      el.groupPanel.hidden = false;
+      renderGroups();
+      return;
+    }
     el.shopPanel.hidden = true;
+    el.groupPanel.hidden = true;
     el.adSlot.hidden = false;
     renderBoostBanner();
     renderPortfolioSummary();
@@ -778,9 +1131,12 @@
         .sort(function (a, b) {
           return (state.holdings[b.id].qty * b.price) - (state.holdings[a.id].qty * a.price);
         });
-    } else if (activeTab === 'new') {
+    } else if (activeTab === 'all' && newFilter === 'new') {
       list = state.stocks.filter(function (s) { return s.isNew || s.user; })
         .sort(function (a, b) { return b.listedAt - a.listedAt; });
+    } else if (activeTab === 'all' && newFilter === 'mine') {
+      list = state.stocks.filter(function (s) { return s.user; })
+        .sort(function (a, b) { return b.price - a.price; });
     } else {
       list = state.stocks.slice().sort(function (a, b) {
         if (b.price !== a.price) return b.price - a.price;
@@ -793,7 +1149,12 @@
       });
     }
 
-    el.listTitle.textContent = TAB_TITLES[activeTab] || '전체 랭킹';
+    var title = TAB_TITLES[activeTab] || '전체 랭킹';
+    if (activeTab === 'all') {
+      if (newFilter === 'new') title = '신규 상장';
+      else if (newFilter === 'mine') title = '내 등록 종목';
+    }
+    el.listTitle.textContent = title;
     el.listMeta.textContent = q
       ? '‘' + (searchQuery.trim().length > 12 ? searchQuery.trim().slice(0, 12) + '…' : searchQuery.trim()) + '’ 결과 ' + list.length + '개'
       : list.length + '개 · 갱신 ' + timeStr(lastUpdate);
@@ -815,12 +1176,15 @@
     } else if (activeTab === 'portfolio') {
       el.emptyState.innerHTML = '<span class="e-icon">📈</span><b>아직 보유한 종목이 없어요</b><span>마음에 드는 스타를 찾아 첫 응원을 시작해 보세요.<br>100,000 P가 지갑에 준비되어 있어요.</span>' +
         '<button class="btn btn-gold" type="button" data-action="goto" data-tab="all">전체 랭킹 보기</button>';
-    } else if (activeTab === 'new') {
-      el.emptyState.innerHTML = '<span class="e-icon">✨</span><b>아직 신규 상장이 없어요</b><span>내 프로필을 직접 상장해서 첫 번째 신규 종목이 되어 보세요.</span>' +
-        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
     } else if (activeTab === 'rising') {
       el.emptyState.innerHTML = '<span class="e-icon">🌙</span><b>지금은 상승 중인 종목이 없어요</b><span>잠시 후 다시 확인해 보거나 전체 랭킹을 둘러보세요.</span>' +
         '<button class="btn btn-ghost" type="button" data-action="goto" data-tab="all">전체 랭킹 보기</button>';
+    } else if (activeTab === 'all' && newFilter === 'mine') {
+      el.emptyState.innerHTML = '<span class="e-icon">🪪</span><b>아직 내 등록 종목이 없어요</b><span>‘나도 상장하기’로 내 프로필을 상장하고 동창회 모임에 소속시켜 보세요.</span>' +
+        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
+    } else if (activeTab === 'all' && newFilter === 'new') {
+      el.emptyState.innerHTML = '<span class="e-icon">✨</span><b>아직 신규 상장이 없어요</b><span>내 프로필을 직접 상장해서 첫 번째 신규 종목이 되어 보세요.</span>' +
+        '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
     } else {
       el.emptyState.innerHTML = '<span class="e-icon">⭐</span><b>등록된 종목이 없어요</b><span>첫 번째 종목을 상장해 보세요.</span>' +
         '<button class="btn btn-gold" type="button" data-action="ipo">나도 상장하기</button>';
@@ -986,6 +1350,10 @@
     detail = { id: id, period: 'd1', side: 'buy', qty: 1 };
     fillDetailStatic(s);
     updateDetailLive();
+    renderComments(id);
+    if (el.cmtAuthor) el.cmtAuthor.value = defaultCmtAuthor();
+    if (el.cmtErr) el.cmtErr.hidden = true;
+    if (el.cmtInput) { el.cmtInput.value = ''; el.cmtLen.textContent = '0'; }
     openModal('detailModal');
     recordView(id);
     if (cooldownRemain(id) > 0) ensureCooldownTimer();
@@ -1067,26 +1435,27 @@
 
     var first = arr[0], last = arr[arr.length - 1];
     var dir = last > first ? 'up' : last < first ? 'down' : 'flat';
-    var color = dir === 'up' ? '#F04452' : dir === 'down' ? '#3182F6' : '#7E899C';
+    var pal = palette();
+    var color = dir === 'up' ? pal.up : dir === 'down' ? pal.down : pal.flat;
 
     var extra = '';
     if (period === 'd1' && s.prevClose) {
       var yb = Y(s.prevClose);
       if (yb > pT - 2 && yb < H - pB + 2) {
-        extra += '<line x1="0" x2="' + W + '" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="#94A0B6" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>';
+        extra += '<line x1="0" x2="' + W + '" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="' + pal.flat + '" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>';
       }
     }
     var lastX = X(arr.length - 1), lastY = Y(last);
     el.dChart.style.color = color;
     el.dChart.innerHTML =
       '<defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0" stop-color="' + color + '" stop-opacity=".36"/>' +
+        '<stop offset="0" stop-color="' + color + '" stop-opacity=".32"/>' +
         '<stop offset="1" stop-color="' + color + '" stop-opacity="0"/>' +
       '</linearGradient></defs>' +
       extra +
       '<path d="' + area + '" fill="url(#chartFill)"/>' +
-      '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
-      '<circle cx="' + lastX.toFixed(1) + '" cy="' + lastY.toFixed(1) + '" r="3" fill="' + color + '" stroke="#0E1320" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+      '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+      '<circle cx="' + lastX.toFixed(1) + '" cy="' + lastY.toFixed(1) + '" r="3.4" fill="' + color + '" stroke="' + pal.dotStroke + '" stroke-width="2.2" vector-effect="non-scaling-stroke"/>';
 
     chartGeom = { arr: arr, min: min, max: max, W: W, H: H, pT: pT, pB: pB, color: color, period: period };
 
@@ -1393,6 +1762,8 @@
     var s = state.stocks[idx];
     var h = state.holdings[id];
     if (h && h.qty > 0) { state.cash += h.qty * s.price; delete state.holdings[id]; }
+    if (state.comments && state.comments[id]) delete state.comments[id];
+    if (state.cooldowns && state.cooldowns[id]) delete state.cooldowns[id];
     state.stocks.splice(idx, 1);
     lastUpdate = Date.now();
     saveState();
@@ -1459,13 +1830,22 @@
       listedAt: now, isNew: true, user: true, updatedAt: now
     };
     s.name = displayName(s);
+    var groupMsg = '';
+    if (state.pendingGroupId) {
+      var pg = findGroupById(state.pendingGroupId);
+      if (pg) {
+        s.groupId = pg.id;
+        groupMsg = ' · ‘' + groupName(pg) + '’ 모임에 소속됐어요';
+      }
+      state.pendingGroupId = null;
+    }
     state.stocks.push(s);
     lastUpdate = now;
     tickerSig = '';
     saveState();
     closeModal('ipoModal');
     renderAll();
-    showToast(alias + ' 상장 완료! 공모가 10,000 P');
+    showToast(alias + ' 상장 완료! 공모가 10,000 P' + groupMsg);
     setTimeout(function () { openDetail(id); }, 280);
   }
 
@@ -1863,6 +2243,483 @@
     fallbackCardShare(s);
   }
 
+  /* ══════════════════════════════════════════════
+     v3 — 친구 한마디 (일촌평 댓글)
+     ══════════════════════════════════════════════ */
+  function setCmtError(msg) {
+    if (!el.cmtErr) return;
+    if (!msg) { el.cmtErr.hidden = true; el.cmtErr.textContent = ''; return; }
+    el.cmtErr.textContent = msg; el.cmtErr.hidden = false;
+  }
+  function renderComments(stockId) {
+    stockId = stockId || (detail ? detail.id : null);
+    if (!stockId || !el.cmtList) return;
+    var list = getComments(stockId).slice().sort(function (a, b) { return b.at - a.at; });
+    el.cmtCount.textContent = '(' + list.length + ')';
+    if (!list.length) {
+      el.cmtList.innerHTML = '<div class="cmt-empty">아직 한마디가 없어요. 첫 번째 따뜻한 한마디를 남겨 주세요!</div>';
+      return;
+    }
+    el.cmtList.innerHTML = list.map(function (c) {
+      var hue = hueOf(c.author || '일촌');
+      return '<div class="cmt' + (c.reported ? ' reported' : '') + '" data-cmt="' + esc(c.id) + '">' +
+        '<span class="cmt-av" style="background:linear-gradient(135deg,hsl(' + hue + ' 62% 48%),hsl(' + ((hue + 34) % 360) + ' 60% 36%))" aria-hidden="true">' + esc(firstChar(c.author || '일촌')) + '</span>' +
+        '<div class="cmt-b">' +
+          '<div class="cmt-meta"><b>' + esc(c.author) + '</b><span title="' + esc(fmtDate(c.at) + ' ' + pad2(new Date(c.at).getHours()) + ':' + pad2(new Date(c.at).getMinutes())) + '">' + esc(timeAgo(c.at)) + '</span>' +
+            (c.mine ? '<span class="cmt-mine-tag">내 한마디</span>' : '') +
+            (c.reported ? '<span class="cmt-rep-tag">신고 접수됨</span>' : '') +
+          '</div>' +
+          '<div class="cmt-text">' + esc(c.text) + '</div>' +
+          '<div class="cmt-acts">' +
+            (c.reported ? '<button class="cmt-act" type="button" disabled>신고 완료</button>' : '<button class="cmt-act" type="button" data-cmt-report="' + esc(c.id) + '">신고</button>') +
+            (c.mine ? '<button class="cmt-act del" type="button" data-cmt-del="' + esc(c.id) + '">삭제</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function submitComment() {
+    if (!detail) return;
+    var s = findStock(detail.id); if (!s) return;
+    var text = (el.cmtInput.value || '').replace(/\s+/g, ' ').trim();
+    var author = (el.cmtAuthor.value || '').replace(/\s+/g, ' ').trim() || defaultCmtAuthor();
+    var len = Array.from(text).length;
+    if (len < 1) { setCmtError('한마디를 1자 이상 입력해 주세요.'); try { el.cmtInput.focus(); } catch (e) { } return; }
+    if (len > CMT_MAX) { setCmtError('한마디는 60자까지 남길 수 있어요.'); return; }
+    if (Array.from(author).length > CMT_AUTHOR_MAX) { setCmtError('작성자 이름은 10자 이하로 입력해 주세요.'); return; }
+    if (badWordIn(text) || badWordIn(author)) {
+      setCmtError('사용할 수 없는 표현이 포함되어 있어요. 욕설·비방 대신 따뜻한 한마디 부탁해요. (금칙어 안내)');
+      return;
+    }
+    var arr = getComments(s.id);
+    arr.push({
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      author: author, text: text, at: Date.now(), mine: true, reported: false
+    });
+    if (arr.length > 60) state.comments[s.id] = arr.slice(-60);
+    state.cmtAuthorName = author;
+    saveState();
+    el.cmtInput.value = '';
+    el.cmtLen.textContent = '0';
+    el.cmtAuthor.value = author;
+    setCmtError('');
+    renderComments(s.id);
+    showToast('친구 한마디를 남겼어요');
+  }
+  function findComment(stockId, cid) {
+    var arr = getComments(stockId);
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === cid) return arr[i];
+    return null;
+  }
+  function askReportComment(stockId, cid) {
+    var c = findComment(stockId, cid); if (!c) return;
+    var s = findStock(stockId);
+    var cut = Array.from(c.text).slice(0, 40).join('');
+    askConfirm({
+      title: '한마디 신고',
+      desc: '“' + cut + (Array.from(c.text).length > 40 ? '…' : '') + '” 한마디를 신고할까요? 신고 내용은 이 기기에 기록되며 검토 후 조치됩니다.',
+      okText: '신고 접수',
+      danger: true,
+      onOk: function () {
+        c.reported = true;
+        state.reports.push({ at: Date.now(), id: stockId, name: s ? displayName(s) : '', reason: '친구 한마디 신고', detail: Array.from(c.text).slice(0, 60).join('') });
+        if (state.reports.length > 200) state.reports = state.reports.slice(-200);
+        saveState();
+        renderComments(stockId);
+        showToast('한마디 신고가 접수되었어요. 검토 후 조치됩니다.');
+      }
+    });
+  }
+  function askDeleteComment(stockId, cid) {
+    var c = findComment(stockId, cid); if (!c || !c.mine) return;
+    askConfirm({
+      title: '내 한마디 삭제',
+      desc: '내가 남긴 한마디를 삭제할까요? 삭제한 한마디는 되돌릴 수 없어요.',
+      okText: '삭제',
+      danger: true,
+      onOk: function () {
+        state.comments[stockId] = getComments(stockId).filter(function (x) { return x.id !== cid; });
+        if (!state.comments[stockId].length) delete state.comments[stockId];
+        saveState();
+        renderComments(stockId);
+        showToast('한마디를 삭제했어요');
+      }
+    });
+  }
+
+  /* ══════════════════════════════════════════════
+     v3 — 동창회 모임 만들기 / 입장
+     ══════════════════════════════════════════════ */
+  function setGroupError(which, msg) {
+    var box = which === 'join' ? el.groupError2 : el.groupError;
+    if (!box) return;
+    if (!msg) { box.hidden = true; box.textContent = ''; return; }
+    box.textContent = msg; box.hidden = false;
+  }
+  function syncGroupModeUi() {
+    if (!el.groupModeTabs) return;
+    el.groupModeTabs.querySelectorAll('.seg-btn').forEach(function (b) {
+      var on = b.dataset.gmode === groupMode;
+      b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
+    });
+    el.groupCreatePane.hidden = groupMode !== 'create';
+    el.groupJoinPane.hidden = groupMode !== 'join';
+    el.groupModalTitle.textContent = groupMode === 'join' ? '모임 입장' : '우리 모임 만들기';
+  }
+  function syncSchoolTypeTabs() {
+    if (!el.schoolTypeTabs) return;
+    el.schoolTypeTabs.querySelectorAll('.seg-btn').forEach(function (b) {
+      var on = b.dataset.stype === newGroupType;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+    if (el.schoolTypeHint) el.schoolTypeHint.textContent = schoolMeta(newGroupType).hint;
+  }
+  function previewExampleTitle() {
+    var meta = schoolMeta(newGroupType);
+    return groupTitle({ schoolType: newGroupType, school: meta.exampleSchool, gradYear: meta.exampleYear });
+  }
+  function updateGroupPreview() {
+    if (!el.groupPreview) return;
+    var raw = (el.groupGradYear.value || '').replace(/[^0-9]/g, '').slice(0, 4);
+    if (el.groupGradYear.value !== raw) el.groupGradYear.value = raw;
+    var school = (el.groupSchool.value || '').trim();
+    var yr = raw.length === 4 ? parseInt(raw, 10) : NaN;
+    var meta = schoolMeta(newGroupType);
+    var head = '<span class="gp-pre-label">모임 이름 미리보기</span>';
+    if (school && isFinite(yr) && yr >= 1950 && yr <= 2027) {
+      var g = { schoolType: newGroupType, school: school, gradYear: yr };
+      el.groupPreview.innerHTML = head + '<b>' + esc(groupTitle(g)) + '</b>' +
+        '<small>출생연도 ' + birthOf(g) + '년 · ' + esc(meta.label) + ' 졸업연도 − ' + meta.offset + ' 기준 (한국 학제)</small>';
+    } else if (isFinite(yr) && (yr < 1950 || yr > 2027)) {
+      el.groupPreview.innerHTML = head + '<b>졸업연도를 1950~2027 사이로 입력해 주세요</b><small>한국 학제 기준 자동 계산</small>';
+    } else {
+      el.groupPreview.innerHTML = head + '<b>학교명과 졸업연도를 입력하면 자동으로 계산돼요</b><small>예: ' + esc(previewExampleTitle()) + '</small>';
+    }
+  }
+  function renderJoinList() {
+    if (!el.groupJoinList) return;
+    var mine = getUserStock();
+    var myGid = mine && mine.groupId ? mine.groupId : null;
+    el.groupJoinList.innerHTML = state.groups.map(function (g) {
+      var n = groupMembers(g.id).length;
+      var on = myGid === g.id;
+      return '<button class="gjoin-item" type="button" data-join-group="' + esc(g.id) + '"' + (on ? ' disabled' : '') + '>' +
+        '<span class="gc-emblem" aria-hidden="true">' + esc(firstChar(g.school)) + '</span>' +
+        '<span class="gjoin-txt"><b>' + esc(groupTitle(g)) + '</b><small>' + (on ? '내 모임 ✓ · 이미 입장 중' : ('모임 ' + n + '명 · 초대 코드 ' + esc(g.code))) + '</small></span>' +
+        '<span class="gjoin-go">' + (on ? '입장 중' : '입장') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  function openGroupModal(mode) {
+    groupMode = mode === 'join' ? 'join' : 'create';
+    newGroupType = '고';
+    if (el.groupSchool) el.groupSchool.value = '';
+    if (el.groupGradYear) el.groupGradYear.value = '';
+    if (el.groupCode) el.groupCode.value = '';
+    setGroupError('create', ''); setGroupError('join', '');
+    syncGroupModeUi();
+    syncSchoolTypeTabs();
+    updateGroupPreview();
+    renderJoinList();
+    openModal('groupModal');
+  }
+  function joinGroup(gid) {
+    var g = findGroupById(gid);
+    if (!g) return;
+    var mine = getUserStock();
+    closeModal('groupModal');
+    if (!mine) {
+      state.pendingGroupId = gid;
+      saveState();
+      renderGroups();
+      showToast('모임에 입장 준비 완료 · ‘나도 상장하기’로 상장하면 이 모임에 소속돼요');
+      setTimeout(function () { openIpo(); }, 280);
+      return;
+    }
+    mine.groupId = gid;
+    state.pendingGroupId = null;
+    saveState();
+    renderGroups();
+    showToast(groupName(g) + ' 모임에 입장했어요 · 내 종목이 소속됐어요');
+  }
+  function leaveGroup(gid) {
+    var g = findGroupById(gid);
+    if (!g) return;
+    askConfirm({
+      title: '모임 나가기',
+      desc: '‘' + groupTitle(g) + '’ 모임에서 내 종목 연결을 해제해요. 모임과 다른 친구들은 그대로 남아 있어요.',
+      okText: '나가기',
+      danger: true,
+      onOk: function () {
+        var mine = getUserStock();
+        if (mine && mine.groupId === gid) mine.groupId = null;
+        saveState();
+        renderGroups();
+        showToast('모임 연결을 해제했어요');
+      }
+    });
+  }
+  function submitGroupCreate() {
+    var school = (el.groupSchool.value || '').trim().replace(/\s+/g, ' ');
+    var yrRaw = (el.groupGradYear.value || '').replace(/[^0-9]/g, '');
+    function err(m, f) { setGroupError('create', m); if (f) { try { f.focus(); } catch (e) { } } }
+    if (school.length < 2) { err('학교명을 2자 이상 입력해 주세요.', el.groupSchool); return; }
+    if (!/^[가-힣a-zA-Z0-9 ]+$/.test(school)) { err('학교명은 한글·영문·숫자로 입력해 주세요.', el.groupSchool); return; }
+    if (Array.from(school).length > 12) { err('학교명은 12자 이하로 입력해 주세요.', el.groupSchool); return; }
+    if (yrRaw.length !== 4) { err('졸업연도를 4자리로 입력해 주세요. 예: 2005', el.groupGradYear); return; }
+    var yr = parseInt(yrRaw, 10);
+    if (!(yr >= 1950 && yr <= 2027)) { err('졸업연도는 1950~2027 사이로 입력해 주세요.', el.groupGradYear); return; }
+    function norm(x) { return String(x).replace(/\s+/g, '').toLowerCase(); }
+    var dup = state.groups.some(function (g) { return g.gradYear === yr && norm(g.school) === norm(school); });
+    if (dup) { err('같은 학교·졸업연도의 모임이 이미 있어요. ‘모임 입장’에서 입장해 주세요.', el.groupSchool); return; }
+    var id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    var code = genGroupCode();
+    state.groups.push({ id: id, code: code, schoolType: newGroupType, school: school, gradYear: yr, createdAt: Date.now() });
+    saveState();
+    var g = findGroupById(id);
+    closeModal('groupModal');
+    showToast('모임을 만들었어요 · ' + groupTitle(g));
+    joinGroup(id);
+  }
+  function submitGroupJoinByCode() {
+    var code = (el.groupCode.value || '').trim().toUpperCase();
+    if (code.length < 4) { setGroupError('join', '초대 코드를 4자 이상 입력해 주세요.'); try { el.groupCode.focus(); } catch (e) { } return; }
+    var g = findGroupByCode(code);
+    if (!g) { setGroupError('join', '그 초대 코드의 모임을 찾을 수 없어요. 코드를 다시 확인해 주세요.'); return; }
+    joinGroup(g.id);
+  }
+
+  /* ══════════════════════════════════════════════
+     v3 — 단톡방 공유 카드 (모임 랭킹 카드 PNG 1080×1350 + QR)
+     ══════════════════════════════════════════════ */
+  function groupShareUrlFor(g) {
+    return SITE_BASE + '?g=' + encodeURIComponent(g.id);
+  }
+  function groupShareText(g) {
+    return groupTitle(g) + ' — 우리 모임 랭킹 | STAR Stock 동창회 가상 응원 게임';
+  }
+  function drawGroupCard(cv, g, logo, dark) {
+    var W = 1080, H = 1350;
+    var ctx = cv.getContext('2d');
+    var P = dark ? {
+      page: '#0B0E14', card: '#151C2A', card2: '#1E2739', line: '#2A374F', text: '#F3F5F9', text2: '#C2CBD9',
+      muted: '#8B97AB', accent: '#FFD45C', up: '#FF5A66', down: '#4C9DFF', flat: '#8B97AB',
+      mvpBg: 'rgba(255,212,92,0.16)', mvpInk: '#FFD45C',
+      medal: ['#FFD45C', '#C7CFD9', '#E0A170'], medalInk: ['#241500', '#1A2230', '#2B1A0B'],
+      stroke: 'rgba(255,255,255,0.14)', topStroke: 'rgba(255,212,92,0.45)'
+    } : {
+      page: '#F2F4F6', card: '#FFFFFF', card2: '#F2F4F6', line: '#E5E8EB', text: '#191F28', text2: '#4E5968',
+      muted: '#8B95A1', accent: '#3182F6', up: '#F04452', down: '#3182F6', flat: '#8B95A1',
+      mvpBg: 'rgba(242,169,59,0.18)', mvpInk: '#A45E00',
+      medal: ['#F2B233', '#B9C3D0', '#D08A4A'], medalInk: ['#3A2600', '#1A2230', '#FFFFFF'],
+      stroke: 'rgba(25,31,40,0.12)', topStroke: 'rgba(242,169,59,0.55)'
+    };
+    var board = groupBoard(g);
+    var top3 = board.members.slice(0, 3);
+
+    // 배경 + 메인 카드
+    ctx.fillStyle = P.page; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.shadowColor = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,31,40,0.12)';
+    ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
+    cvRR(ctx, 40, 40, W - 80, H - 80, 56); ctx.fillStyle = P.card; ctx.fill();
+    ctx.restore();
+    cvRR(ctx, 41, 41, W - 82, H - 82, 55); ctx.strokeStyle = P.line; ctx.lineWidth = 2; ctx.stroke();
+
+    // 헤더: SS 로고 + 브랜드
+    if (logo) {
+      ctx.save(); cvRR(ctx, 92, 88, 88, 88, 26); ctx.clip(); ctx.drawImage(logo, 92, 88, 88, 88); ctx.restore();
+    } else {
+      cvRR(ctx, 92, 88, 88, 88, 26); ctx.fillStyle = '#101829'; ctx.fill();
+      ctx.fillStyle = '#F9C34E'; ctx.font = '800 44px ' + CARD_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('SS', 136, 134);
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 44px ' + CARD_FONT;
+    ctx.fillStyle = P.text; ctx.fillText('STAR ', 204, 142);
+    var wStar = ctx.measureText('STAR ').width;
+    ctx.fillStyle = P.accent; ctx.fillText('Stock', 204 + wStar, 142);
+    ctx.fillStyle = P.muted; ctx.font = '700 22px ' + CARD_FONT;
+    ctx.fillText('동창회 랭킹 · CLASS REUNION', 204, 180);
+
+    ctx.font = '700 22px ' + CARD_FONT;
+    var gpTxt = '가상 게임';
+    var gpW = ctx.measureText(gpTxt).width + 32;
+    cvPill(ctx, gpTxt, W - 92 - gpW, 106, { font: '700 22px ' + CARD_FONT, padX: 16, h: 46, bg: dark ? 'rgba(255,212,92,0.12)' : 'rgba(49,130,246,0.10)', stroke: dark ? 'rgba(255,212,92,0.4)' : 'rgba(49,130,246,0.3)', color: P.accent });
+
+    // 구분선
+    ctx.beginPath(); ctx.moveTo(92, 216); ctx.lineTo(W - 92, 216); ctx.strokeStyle = P.line; ctx.lineWidth = 2; ctx.stroke();
+
+    // 모임 제목 · {학교명} {YYYY}년 졸업 ({YY}년생 · 빠른 {YY+1}년생)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.accent; ctx.font = '800 26px ' + CARD_FONT;
+    ctx.fillText('우리 모임 랭킹', 92, 272);
+    var line1 = groupName(g);
+    var l1Px = cvFitPx(ctx, line1, W - 184, '800', 68, 40);
+    ctx.fillStyle = P.text; ctx.font = '800 ' + l1Px + 'px ' + CARD_FONT;
+    ctx.fillText(line1, 92, 356);
+    var line2 = '(' + birthLabel(g) + ')';
+    var l2Px = cvFitPx(ctx, line2, W - 184, '800', 50, 32);
+    ctx.fillStyle = P.accent; ctx.font = '800 ' + l2Px + 'px ' + CARD_FONT;
+    ctx.fillText(line2, 92, 428);
+
+    // 모임 인원 · 주간 MVP 필
+    var cx = 92, cy = 462;
+    cx += cvPill(ctx, '모임 ' + board.members.length + '명', cx, cy, { font: '700 24px ' + CARD_FONT, padX: 16, h: 46, bg: P.card2, stroke: P.line, color: P.text2 }) + 10;
+    if (board.mvpId) {
+      var mv = findStock(board.mvpId);
+      var mvTxt = '주간 MVP ' + displayName(mv) + '  ' + (board.mvpWeek > 0 ? '▲ ' : board.mvpWeek < 0 ? '▼ ' : '– ') + Math.abs(board.mvpWeek).toFixed(2) + '%';
+      cvPill(ctx, mvTxt, cx, cy, { font: '800 24px ' + CARD_FONT, padX: 16, h: 46, bg: P.mvpBg, color: P.mvpInk });
+    }
+
+    // TOP 3 랭킹
+    if (!top3.length) {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = P.muted; ctx.font = '700 30px ' + CARD_FONT;
+      ctx.fillText('아직 이 모임에 소속된 종목이 없어요', 92, 600);
+    }
+    for (var i = 0; i < 3; i++) {
+      var y = 552 + i * 150;
+      var s = top3[i];
+      cvRR(ctx, 92, y, W - 184, 132, 30);
+      ctx.fillStyle = P.card2; ctx.fill();
+      if (i === 0) { ctx.strokeStyle = P.topStroke; ctx.lineWidth = 2; ctx.stroke(); }
+      if (!s) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = P.muted; ctx.font = '700 28px ' + CARD_FONT;
+        ctx.fillText((i + 1) + '위 · 아직 순위가 없어요', 130, y + 68);
+        ctx.textBaseline = 'alphabetic';
+        continue;
+      }
+      var nm = displayName(s);
+      var chg = changePct(s), cls = clsOf(chg);
+      var col = cls === 'up' ? P.up : cls === 'down' ? P.down : P.flat;
+      // 순위 원
+      ctx.beginPath(); ctx.arc(160, y + 66, 34, 0, Math.PI * 2);
+      ctx.fillStyle = P.medal[i]; ctx.fill();
+      ctx.fillStyle = P.medalInk[i]; ctx.font = '800 36px ' + CARD_FONT;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), 160, y + 68);
+      // 아바타
+      var hue = hueOf(nm);
+      var ag = ctx.createLinearGradient(214, y + 24, 298, y + 108);
+      ag.addColorStop(0, 'hsl(' + hue + ' 62% 48%)'); ag.addColorStop(1, 'hsl(' + ((hue + 34) % 360) + ' 60% 36%)');
+      cvRR(ctx, 214, y + 24, 84, 84, 26); ctx.fillStyle = ag; ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.font = '800 40px ' + CARD_FONT;
+      ctx.fillText(firstChar(nm), 256, y + 68);
+      // 이름
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      var nPx = cvFitPx(ctx, nm, 300, '800', 38, 24);
+      ctx.fillStyle = P.text; ctx.font = '800 ' + nPx + 'px ' + CARD_FONT;
+      ctx.fillText(nm, 322, y + 66);
+      var nW = ctx.measureText(nm).width;
+      if (board.mvpId === s.id) {
+        cvPill(ctx, 'MVP', 322 + nW + 12, y + 30, { font: '800 22px ' + CARD_FONT, padX: 12, h: 40, bg: P.mvpBg, color: P.mvpInk });
+      }
+      // 서브
+      ctx.fillStyle = P.muted; ctx.font = '700 24px ' + CARD_FONT;
+      ctx.fillText('모임 ' + (i + 1) + '위 · 주간 ' + fmtPct(weekChg(s)), 322, y + 104);
+      // 가격 (우측 정렬)
+      ctx.textAlign = 'right';
+      ctx.fillStyle = P.text; ctx.font = '800 38px ' + CARD_FONT;
+      ctx.fillText(fmt(s.price) + ' P', W - 122, y + 66);
+      ctx.fillStyle = col; ctx.font = '800 26px ' + CARD_FONT;
+      ctx.fillText(arrowOf(cls) + ' ' + fmtPct(chg), W - 122, y + 104);
+    }
+
+    // 하단 정보
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.text; ctx.font = '800 30px ' + CARD_FONT;
+    ctx.fillText('실제 금융상품 아님 · 무료 응원 게임', 92, 1052);
+    ctx.fillStyle = P.muted; ctx.font = '600 24px ' + CARD_FONT;
+    ctx.fillText('현금 환전 불가 · 실제 주식·금융상품 아님', 92, 1094);
+    ctx.fillStyle = P.text2; ctx.font = '700 24px ' + CARD_FONT;
+    ctx.fillText('초대 코드', 92, 1152);
+    var codeW = ctx.measureText('초대 코드').width;
+    ctx.fillStyle = P.text; ctx.font = '800 30px ' + CARD_FONT;
+    ctx.fillText(g.code, 92 + codeW + 12, 1154);
+    var urlTxt = '86inho-arch.github.io/star-stock/?g=' + g.id;
+    var uPx = cvFitPx(ctx, urlTxt, 640, '600', 23, 14);
+    ctx.fillStyle = P.muted; ctx.font = '600 ' + uPx + 'px ' + CARD_FONT;
+    ctx.fillText(urlTxt, 92, 1200);
+    ctx.fillStyle = P.accent; ctx.font = '800 24px ' + CARD_FONT;
+    ctx.fillText('QR 스캔으로 우리 모임 바로 입장', 92, 1250);
+    ctx.fillStyle = P.muted; ctx.font = '600 21px ' + CARD_FONT;
+    ctx.fillText('STAR Stock · 동창회 에디션 · CLASS OF FRIENDS', 92, 1286);
+
+    // QR 코드 (우측 하단 · 실제 스캔 가능 · 외부 CDN 없음)
+    var qrBox = 220, qrX = W - 92 - qrBox, qrY = 1010;
+    if (window.StarQR) window.StarQR.draw(ctx, groupShareUrlFor(g), qrX, qrY, qrBox);
+    cvRR(ctx, qrX + 1, qrY + 1, qrBox - 2, qrBox - 2, 16);
+    ctx.strokeStyle = P.stroke; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = P.muted; ctx.font = '700 21px ' + CARD_FONT;
+    ctx.fillText('QR 스캔으로 입장', qrX + qrBox / 2, qrY + qrBox + 26);
+  }
+
+  function buildGroupCard(g, noLogo, dark) {
+    return (noLogo ? Promise.resolve(null) : loadLogo()).then(function (logo) {
+      var cv = document.createElement('canvas');
+      cv.width = 1080; cv.height = 1350;
+      drawGroupCard(cv, g, logo, dark);
+      var dataUrl;
+      try { dataUrl = cv.toDataURL('image/png'); }
+      catch (e) { if (!noLogo) return buildGroupCard(g, true, dark); throw e; }
+      return new Promise(function (resolve) {
+        cv.toBlob(function (blob) { resolve({ canvas: cv, dataUrl: dataUrl, blob: blob }); }, 'image/png');
+      });
+    });
+  }
+  function openGroupCard(gid) {
+    var g = findGroupById(gid);
+    if (!g) return;
+    groupCardId = gid;
+    var dark = currentTheme() === 'dark';
+    buildGroupCard(g, false, dark).then(function (res) {
+      groupCardDataUrl = res.dataUrl;
+      groupCardBlob = res.blob;
+      el.groupCardImg.src = groupCardDataUrl;
+      openModal('groupCardModal');
+    }).catch(function () {
+      showToast('모임 랭킹 카드를 만들지 못했어요', 'warn');
+    });
+  }
+  function downloadGroupCard() {
+    if (!groupCardDataUrl) return;
+    var a = document.createElement('a');
+    a.href = groupCardDataUrl;
+    a.download = 'star-stock-group-' + (groupCardId || 'group') + '.png';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('모임 랭킹 카드 PNG를 저장했어요');
+  }
+  function fallbackGroupCardShare(g) {
+    copyText(groupShareText(g) + '\n' + groupShareUrlFor(g)).then(function (ok) {
+      showToast(ok ? '모임 링크를 복사했어요 · 단톡방에 붙여 넣어 보세요' : '이 브라우저는 파일 공유 미지원 · PNG 저장을 이용해 주세요', ok ? '' : 'warn');
+    });
+  }
+  function shareGroupCard() {
+    var g = groupCardId ? findGroupById(groupCardId) : null;
+    if (!g) return;
+    var blob = groupCardBlob;
+    try {
+      if (blob && navigator.canShare && typeof File === 'function') {
+        var file = new File([blob], 'star-stock-group-' + g.id + '.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: groupName(g) + ' · STAR Stock', text: groupShareText(g) }).then(function () {
+            showToast('모임 랭킹 카드를 공유했어요');
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            fallbackGroupCardShare(g);
+          });
+          return;
+        }
+      }
+    } catch (e) { /* fall through */ }
+    fallbackGroupCardShare(g);
+  }
+
   /* ─────────── 초기화 ─────────── */
   function askReset() {
     askConfirm({
@@ -1879,6 +2736,8 @@
     saveState();
     tickerSig = '';
     lastUpdate = Date.now();
+    newFilter = 'all';
+    if (el.filterChips) el.filterChips.querySelectorAll('.chip-btn').forEach(function (b) { var on = b.dataset.filter === 'all'; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     closeAllModals();
     renderAll();
     updateLiveUI();
@@ -1933,6 +2792,7 @@
     renderHeader();
     renderTicker();
     renderList();
+    if (activeTab === 'group') renderGroups();
     if (detail) updateDetailLive();
   }
 
@@ -1965,6 +2825,7 @@
     renderList();
     renderDaily();
     if (activeTab === 'shop') renderShop();
+    if (activeTab === 'group') renderGroups();
     if (detail) updateDetailLive();
   }
 
@@ -2042,6 +2903,36 @@
 
     el.confirmTitle = $('confirmTitle'); el.confirmDesc = $('confirmDesc');
     el.confirmOk = $('confirmOk'); el.confirmCancel = $('confirmCancel');
+
+    // v3 — 테마 토글 · 필터 칩 · 동창회 · 친구 한마디
+    el.btnTheme = $('btnTheme'); el.themeIco = $('themeIco');
+    el.filterChips = $('filterChips');
+    el.groupPanel = $('groupPanel'); el.groupList = $('groupList'); el.btnGroupCreate = $('btnGroupCreate');
+    el.groupModal = $('groupModal'); el.groupModalTitle = $('groupModalTitle');
+    el.groupModeTabs = $('groupModeTabs'); el.groupCreatePane = $('groupCreatePane'); el.groupJoinPane = $('groupJoinPane');
+    el.schoolTypeTabs = $('schoolTypeTabs'); el.schoolTypeHint = $('schoolTypeHint');
+    el.groupSchool = $('groupSchool'); el.groupGradYear = $('groupGradYear'); el.groupPreview = $('groupPreview');
+    el.groupError = $('groupError'); el.groupCreateSubmit = $('groupCreateSubmit');
+    el.groupJoinList = $('groupJoinList'); el.groupCode = $('groupCode'); el.groupError2 = $('groupError2'); el.groupJoinSubmit = $('groupJoinSubmit');
+    el.groupCardModal = $('groupCardModal'); el.groupCardImg = $('groupCardImg');
+    el.groupCardDownloadBtn = $('groupCardDownloadBtn'); el.groupCardShareBtn = $('groupCardShareBtn');
+    el.cmts = $('cmts'); el.cmtCount = $('cmtCount'); el.cmtList = $('cmtList');
+    el.cmtAuthor = $('cmtAuthor'); el.cmtInput = $('cmtInput'); el.cmtSubmit = $('cmtSubmit');
+    el.cmtErr = $('cmtErr'); el.cmtLen = $('cmtLen');
+  }
+
+  function setTab(tab) {
+    var b = el.tabs.querySelector('.tab[data-tab="' + tab + '"]');
+    if (!b) return;
+    activeTab = tab;
+    Array.prototype.forEach.call(el.tabs.querySelectorAll('.tab'), function (t) {
+      var on = t === b;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    renderList();
+    if (activeTab === 'shop') renderShop();
+    if (activeTab === 'group') renderGroups();
   }
 
   function bindEvents() {
@@ -2051,6 +2942,101 @@
     el.btnIpo.addEventListener('click', openIpo);
     el.btnReset.addEventListener('click', askReset);
     el.btnPause.addEventListener('click', toggleLive);
+
+    // v3 — 라이트 / 다크 토글
+    if (el.btnTheme) el.btnTheme.addEventListener('click', toggleTheme);
+
+    // v3 — 전체 랭킹 내 필터 칩 (신규 상장 · 내 등록)
+    if (el.filterChips) {
+      el.filterChips.addEventListener('click', function (e) {
+        var b = e.target.closest('.chip-btn');
+        if (!b) return;
+        newFilter = b.dataset.filter || 'all';
+        Array.prototype.forEach.call(el.filterChips.querySelectorAll('.chip-btn'), function (t) {
+          var on = t === b;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-pressed', String(on));
+        });
+        renderList();
+      });
+    }
+
+    // v3 — 동창회 모임 보드
+    if (el.btnGroupCreate) el.btnGroupCreate.addEventListener('click', function () { openGroupModal('create'); });
+    if (el.groupPanel) {
+      el.groupPanel.addEventListener('click', function (e) {
+        var cardBtn = e.target.closest('[data-group-card]');
+        if (cardBtn) { openGroupCard(cardBtn.dataset.groupCard); return; }
+        var joinBtn = e.target.closest('[data-group-join]');
+        if (joinBtn) { joinGroup(joinBtn.dataset.groupJoin); return; }
+        var leaveBtn = e.target.closest('[data-group-leave]');
+        if (leaveBtn) { leaveGroup(leaveBtn.dataset.groupLeave); return; }
+        var gr = e.target.closest('.grow');
+        if (gr && gr.dataset.id) openDetail(gr.dataset.id);
+      });
+      el.groupPanel.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var gr = e.target.closest('.grow');
+        if (gr && gr.dataset.id) { e.preventDefault(); openDetail(gr.dataset.id); }
+      });
+    }
+
+    // v3 — 모임 만들기 / 입장 모달
+    if (el.groupModeTabs) {
+      el.groupModeTabs.addEventListener('click', function (e) {
+        var b = e.target.closest('.seg-btn');
+        if (!b) return;
+        groupMode = b.dataset.gmode === 'join' ? 'join' : 'create';
+        setGroupError('create', ''); setGroupError('join', '');
+        syncGroupModeUi();
+        if (groupMode === 'join') renderJoinList();
+      });
+    }
+    if (el.schoolTypeTabs) {
+      el.schoolTypeTabs.addEventListener('click', function (e) {
+        var b = e.target.closest('.seg-btn');
+        if (!b) return;
+        newGroupType = b.dataset.stype || '고';
+        syncSchoolTypeTabs();
+        updateGroupPreview();
+        setGroupError('create', '');
+      });
+    }
+    if (el.groupSchool) el.groupSchool.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
+    if (el.groupGradYear) el.groupGradYear.addEventListener('input', function () { setGroupError('create', ''); updateGroupPreview(); });
+    if (el.groupCreateSubmit) el.groupCreateSubmit.addEventListener('click', submitGroupCreate);
+    if (el.groupJoinList) {
+      el.groupJoinList.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-join-group]');
+        if (b) joinGroup(b.dataset.joinGroup);
+      });
+    }
+    if (el.groupCode) el.groupCode.addEventListener('input', function () { setGroupError('join', ''); });
+    if (el.groupJoinSubmit) el.groupJoinSubmit.addEventListener('click', submitGroupJoinByCode);
+    if (el.groupCode) el.groupCode.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitGroupJoinByCode(); } });
+    if (el.groupCardDownloadBtn) el.groupCardDownloadBtn.addEventListener('click', downloadGroupCard);
+    if (el.groupCardShareBtn) el.groupCardShareBtn.addEventListener('click', shareGroupCard);
+
+    // v3 — 친구 한마디 (일촌평 댓글)
+    if (el.cmtSubmit) el.cmtSubmit.addEventListener('click', submitComment);
+    if (el.cmtInput) {
+      el.cmtInput.addEventListener('input', function () {
+        var n = Array.from((el.cmtInput.value || '').replace(/\s+/g, ' ').trim()).length;
+        el.cmtLen.textContent = String(n);
+        if (!el.cmtErr.hidden) setCmtError('');
+      });
+      el.cmtInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitComment(); } });
+    }
+    if (el.cmtAuthor) el.cmtAuthor.addEventListener('input', function () { if (!el.cmtErr.hidden) setCmtError(''); });
+    if (el.cmtList) {
+      el.cmtList.addEventListener('click', function (e) {
+        if (!detail) return;
+        var rep = e.target.closest('[data-cmt-report]');
+        if (rep) { askReportComment(detail.id, rep.dataset.cmtReport); return; }
+        var del = e.target.closest('[data-cmt-del]');
+        if (del) { askDeleteComment(detail.id, del.dataset.cmtDel); return; }
+      });
+    }
 
     // 출석 체크 · 오늘의 미션
     el.btnAttend.addEventListener('click', function () {
@@ -2087,14 +3073,7 @@
     el.tabs.addEventListener('click', function (e) {
       var b = e.target.closest('.tab');
       if (!b) return;
-      activeTab = b.dataset.tab;
-      Array.prototype.forEach.call(el.tabs.querySelectorAll('.tab'), function (t) {
-        var on = t === b;
-        t.classList.toggle('active', on);
-        t.setAttribute('aria-selected', String(on));
-      });
-      renderList();
-      if (activeTab === 'shop') renderShop();
+      setTab(b.dataset.tab);
     });
 
     // 상점
@@ -2271,19 +3250,46 @@
     });
   }
 
-  /* ─────────── 딥링크 ─────────── */
+  /* ─────────── 딥링크 (?s=종목 · ?g=모임) ─────────── */
+  function focusGroupCard(gid) {
+    if (!el.groupList) return;
+    var card = el.groupList.querySelector('.group-card[data-group="' + gid + '"]');
+    var g = findGroupById(gid);
+    if (!card) return;
+    try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) { } }
+    card.classList.add('flash');
+    setTimeout(function () { card.classList.remove('flash'); }, 1600);
+    if (g) showToast('초대받은 모임을 열었어요 · ' + groupName(g));
+  }
   function handleDeepLink() {
-    var sid = null;
-    try { sid = new URLSearchParams(location.search).get('s'); } catch (e) { }
+    var params = null;
+    try { params = new URLSearchParams(location.search); } catch (e) { }
+    if (!params) return;
+    var sid = params.get('s');
+    var gparam = params.get('g');
     if (sid && findStock(sid)) {
       setTimeout(function () { openDetail(sid); }, 150);
+      return;
+    }
+    if (gparam) {
+      var g = findGroupById(gparam) || findGroupByCode(gparam);
+      if (g) {
+        setTab('group');
+        setTimeout(function () { focusGroupCard(g.id); }, 140);
+      } else {
+        setTimeout(function () { showToast('초대한 모임을 찾을 수 없어요 · 초대 코드를 확인해 주세요', 'warn'); }, 300);
+      }
     }
   }
 
   /* ─────────── 시작 ─────────── */
   function init() {
     state = loadState();
+    saveState();
     cacheEls();
+    var th = 'light';
+    try { th = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (e) { }
+    applyTheme(th, false);
     bindEvents();
     lastUpdate = Date.now();
     renderAll();
